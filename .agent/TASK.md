@@ -18,7 +18,7 @@ Audit the existing repository to map the real stack, build/run scripts, test sui
 - [ ] Map primary application entrypoints (HTTP routes, queue workers, CLI scripts, or schedulers).
 - [ ] Audit environment variables and verify that `.env.example` aligns with references in source code.
 - [ ] Document initial quirks or invariants discovered in `.agent/INVARIANTS.md`.
-- [ ] Audit `README.md` (and `README.pt-br.md`) against discovered architecture, `.env.example`, and validation commands (`readme-standard` skill).
+- [ ] Audit `README.md` against the repository's maturity stage (`pre-mvp`, `mvp`, or `public`), `.env.example`, and entrypoints (zero template residue or heading emojis — see `readme-standard` skill).
 
 ---
 
