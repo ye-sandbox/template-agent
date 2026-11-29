@@ -47,20 +47,17 @@ need_clean_smoke_test() {
 
 assert_product_readme() {
   need_file README.md
-  need_file README.pt-br.md
-  need_grep README.md '^## Overview$' -qE
-  need_grep README.md '^## Architecture$' -qE
-  need_grep README.md '^## Quickstart$' -qE
-  need_grep README.md '^## Configuration$' -qE
-  need_grep README.md '^## Development$' -qE
-  need_grep README.md '^## License$' -qE
-  need_grep README.pt-br.md '^## Visão Geral$' -qE
-  need_grep README.pt-br.md '^## Arquitetura$' -qE
-  need_grep README.pt-br.md '^## Início Rápido$' -qE
-  need_grep README.pt-br.md '^## Configuração$' -qE
-  need_grep README.pt-br.md '^## Desenvolvimento$' -qE
-  need_grep README.pt-br.md '^## Licença$' -qE
-  if grep -qE 'Agent-Driven Development \(ADD\) Template|Option 1: Automated One-Liner' "$ROOT/README.md" "$ROOT/README.pt-br.md"; then
+  need_absent README.pt-br.md
+  if [ ! -s "$ROOT/README.md" ]; then
+    fail "README.md must not be empty"
+  fi
+  if [ "$(wc -l < "$ROOT/README.md")" -gt 10 ]; then
+    fail "pre-mvp README.md stub must be <= 10 lines"
+  fi
+  if grep -qE '^## |^```mermaid|CI-pending' "$ROOT/README.md"; then
+    fail "pre-mvp README.md stub must not contain sections, Mermaid diagrams, or placeholder badges"
+  fi
+  if grep -qE 'Agent-Driven Development \(ADD\) Template|Option 1: Automated One-Liner|\[PROJECT_NAME\]|<project-name>|curl .*/init\.sh' "$ROOT/README.md"; then
     fail "template instructional README leaked into generated product repository"
   fi
 }
