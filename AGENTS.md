@@ -83,7 +83,7 @@ A task MUST NOT be marked complete until all checks pass:
 - [ ] Documentation Frontmatter: All documents under `docs/` include YAML frontmatter.
 - [ ] Git Cleanliness: `git diff --check` exits with code 0.
 - [ ] Interface & UI Verification (if UI affected): Pass the adaptive protocol in `.agent/skills/interface-testing/SKILL.md` and Invariant 7 — interactive preview/device MCPs within T3 Code; non-blocking headless component/build validation outside T3 Code.
-- [ ] Documentation Perimeter: If exposed ports, `.env.example` variables, or service topology changed, synchronize `README.md` and `README.pt-br.md` (zero heading emojis, Mermaid diagrams, falsifiable metrics — see `readme-standard` skill).
+- [ ] Documentation Perimeter: If CLI flags, `.env.example` variables, public ports, or validation commands changed, synchronize `README.md` per its maturity stage (and localized READMEs only if maintained — see `readme-standard` skill).
 - [ ] Knowledge Preservation: Document obscure platform/runtime gotchas or workarounds as an atomic card in `.agent/knowledge/` ONLY if describing an unexpected external tool/OS/runtime failure with reproducible symptoms. Local business logic, product features, and internal application rules MUST NOT be placed in knowledge cards.
 - [ ] Atomic Commit: Conventional Commits in Technical English (`feat(service): ...`).
 - [ ] Task Log: Active task logged in `.agent/TASK.md`; edge cases recorded in `.agent/NOTES.md`.
@@ -134,7 +134,7 @@ Format: `[Epic].[Sequence]` with two-digit epics. Exactly **one** active task in
 Triggered exclusively by human instruction to tag a release:
 1. **Archive:** Move completed task log from `TASK.md` to `ARCHIVE.md` under `## [vX.Y.Z] - YYYY-MM-DD`.
 2. **Consolidate:** Record active topology in `.agent/SERVICES.md`; prune ephemeral scratch notes in `.agent/NOTES.md`.
-3. **Perimeter:** Sync `.env.example`, `README.md`, `README.pt-br.md` (following `readme-standard`), and `compose.yaml` to the release tag.
+3. **Perimeter:** Sync `.env.example` and `README.md` (following `readme-standard`, for the target maturity stage), and `compose.yaml` to the release tag.
 4. **Reset:** Reset task numbering; promote next milestone to the active task; restore closing checklist in `TASK.md`.
 
 ## 8. Stack, Skills & Validation Contracts
