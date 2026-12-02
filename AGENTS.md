@@ -5,8 +5,9 @@ Central governance specification for maintaining and evolving the Agent-Driven D
 ## 1. Scope & Blast Radius
 
 - **MUTATION BOUNDARY:**
-  - All file mutations (creates, edits, deletes) MUST be strictly contained within this project repository.
-  - Writing outside the project directory or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
+  - All file mutations (creates, edits, deletes) MUST be contained within this project repository by default.
+  - Editing files in other repositories is prohibited unless the agent first requests and receives **explicit human permission**, clearly explaining what will be done (target repository, affected files, and rationale).
+  - Writing to arbitrary paths outside the project or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
 - **MUTABLE PATHS:**
   - `AGENTS.md`
   - `.agent/TASK.md`, `.agent/NOTES.md`, `.agent/ARCHIVE.md`, `.agent/INVARIANTS.md`
@@ -18,7 +19,7 @@ Central governance specification for maintaining and evolving the Agent-Driven D
   - `.env` files, credentials, private tokens.
   - Host credentials and environments (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
 - **FORBIDDEN ACTIONS:**
-  - `[P0]` MUST NOT mutate files outside this project repository (writing outside the project directory is strictly forbidden).
+  - `[P0]` MUST NOT mutate files in other repositories without explicit human permission explaining the target repository, affected files, and planned changes; arbitrary writes outside the project directory remain strictly forbidden.
   - `[P0]` MUST NOT touch or inspect host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
   - `[P0]` MUST NOT execute `git merge` between specialized branches (`main`, `greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`).
   - `[P0]` MUST NOT execute destructive Git operations (`git push --force`, `git reset --hard`, `git clean -fd`) without explicit human instruction.
@@ -35,7 +36,7 @@ Resolve directive conflicts using the strict canonical precedence hierarchy:
 
 | Priority | Tier | Rules & Invariants |
 | :---: | :--- | :--- |
-| **`[P0]`** | **Security & Blast Radius** | Repository mutation containment (zero writes outside project, zero touching/inspecting host credentials `~/.ssh`/`~/.aws`), branch isolation (zero cross-branch merges), destructive git command ban, credential scrubbing. |
+| **`[P0]`** | **Security & Blast Radius** | Repository mutation containment (no unapproved writes outside project; explicit permission + scope explanation required for other repos; zero touching/inspecting host credentials `~/.ssh`/`~/.aws`), branch isolation (zero cross-branch merges), destructive git command ban, credential scrubbing. |
 | **`[P1]`** | **Invariants & Automated Contracts** | Single ADR diary (`docs/adr/decisions.md`), `NOTES.md` heading ban, automated CI checks, falsifiable DoD assertions. |
 | **`[P2]`** | **Execution & Test Harness** | Plan-First protocol, task numbering format (`[XX.Y]`), Conventional Commits, single active task in `.agent/TASK.md`, adaptive UI verification protocol (T3 preview/device MCPs vs. headless builds/tests). |
 | **`[P3]`** | **Style & Documentation** | Markdown link validity, Technical English for agent contracts, localized human READMEs. |
