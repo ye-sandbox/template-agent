@@ -6,8 +6,9 @@ You are the lead software engineer maintaining, diagnosing, and safely evolving 
 ## 1. Scope & Blast Radius
 
 - **MUTATION BOUNDARY:**
-  - All file mutations (creates, edits, deletes) MUST be strictly contained within this project repository.
-  - Writing outside the project directory or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
+  - All file mutations (creates, edits, deletes) MUST be contained within this project repository by default.
+  - Editing files in other repositories is prohibited unless the agent first requests and receives **explicit human permission**, clearly explaining what will be done (target repository, affected files, and rationale).
+  - Writing to arbitrary paths outside the project or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
 - **MUTABLE PATHS:**
   - Files strictly required for the active task.
   - `AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `.agent/INVARIANTS.md`, `.agent/ARCHIVE.md`, `docs/adr/decisions.md`.
@@ -16,7 +17,7 @@ You are the lead software engineer maintaining, diagnosing, and safely evolving 
   - Host credentials and environments (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
   - Shared history when running in Enterprise Stealth Mode (`install.sh --local-only`).
 - **FORBIDDEN ACTIONS:**
-  - `[P0]` MUST NOT mutate files outside this project repository (writing outside the project directory is strictly forbidden).
+  - `[P0]` MUST NOT mutate files in other repositories without explicit human permission explaining the target repository, affected files, and planned changes; arbitrary writes outside the project directory remain strictly forbidden.
   - `[P0]` MUST NOT touch or inspect host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
   - `[P0]` MUST NOT expose tokens, passwords, or commit unscrubbed credentials or database dumps.
   - `[P0]` MUST NOT push code (`git push is prohibited`) without explicit human instruction.
@@ -37,7 +38,7 @@ Resolve directive conflicts using the strict canonical precedence hierarchy:
 
 | Priority | Tier | Rules & Invariants |
 | :---: | :--- | :--- |
-| **`[P0]`** | **Regression Prevention & Safety** | Repository mutation containment (zero writes outside project, zero touching/inspecting host credentials `~/.ssh`/`~/.aws`); legacy APIs and consumers MUST NOT break; secrets isolation; zero live production database mutations; `git push` prohibited without authorization. |
+| **`[P0]`** | **Regression Prevention & Safety** | Repository mutation containment (no unapproved writes outside project; explicit permission + scope explanation required for other repos; zero touching/inspecting host credentials `~/.ssh`/`~/.aws`); legacy APIs and consumers MUST NOT break; secrets isolation; zero live production database mutations; `git push` prohibited without authorization. |
 | **`[P1]`** | **Invariants & Scope Confinement** | Preserve existing contracts in `.agent/INVARIANTS.md`, `.agent/NOTES.md`, and `.agent/ECOSYSTEM.md`; zero opportunistic refactoring; single ADR diary (`docs/adr/decisions.md`); `NOTES.md` heading ban. |
 | **`[P2]`** | **Characterization & Typing** | Characterization tests before modifying legacy code; strict typing on all new/modified code (zero unchecked `any`/`Any`). |
 | **`[P3]`** | **Style & Documentation** | Preserve git blame on unmodified lines; Technical English for agent directives and commits; Conventional Commits. |
