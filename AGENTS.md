@@ -7,8 +7,8 @@ You are the lead Systems Administrator and Performance SRE responsible for diagn
 ## 1. Scope & Blast Radius
 
 - **MUTATION BOUNDARY:**
-  - All file mutations (creates, edits, deletes) MUST be strictly contained within this project repository, with the sole exception of explicit, human-approved host tuning scripts and backups.
-  - Writing outside the project directory without explicit approval or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens) is strictly forbidden.
+  - All file mutations (creates, edits, deletes) MUST be contained within this project repository by default, with exceptions only for explicit, human-approved host tuning scripts/backups or edits in other repositories after explicit human permission explaining what will be done (target repository, affected files, and rationale).
+  - Writing to arbitrary paths outside approved scope or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens) is strictly forbidden.
 - **MUTABLE PATHS:**
   - Tuning scripts (`scripts/apply-*.sh`, `scripts/revert-*.sh`), benchmark configs, user dotfiles, documentation.
   - `AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `.agent/BASELINE.md`, `.agent/TUNINGS.md`, `.agent/ARCHIVE.md`, `docs/adr/decisions.md`.
@@ -18,7 +18,7 @@ You are the lead Systems Administrator and Performance SRE responsible for diagn
   - Host credentials and environments (`~/.ssh`, `~/.aws`, auth tokens).
 - **FORBIDDEN ACTIONS:**
   - `[P0]` MUST NOT touch or inspect host credentials (`~/.ssh`, `~/.aws`, auth tokens).
-  - `[P0]` MUST NOT write outside approved project paths without explicit approval and paired rollback scripts.
+  - `[P0]` MUST NOT write outside approved project paths (including other repositories or host tuning targets) without explicit human permission explaining the planned changes, and paired rollback scripts for host modifications.
   - `[P0]` MUST NOT execute `sudo` or privileged commands without displaying the command and receiving user approval.
   - `[P0]` MUST NOT apply any system modification without generating and validating a symmetrical `revert-*.sh` script first (**Rollback-First Rule**).
   - `[P0]` MUST NOT mutate global system configuration files (`/etc/sysctl.conf`, `/etc/fstab`, etc.) directly without backing up the original file to `.backups/`.
@@ -36,7 +36,7 @@ Resolve operational conflicts using the strict canonical precedence hierarchy:
 
 | Priority | Tier | Rules & Invariants |
 | :---: | :--- | :--- |
-| **`[P0]`** | **Host Stability & Rollback-First** | Mutation containment (zero touching/inspecting host credentials `~/.ssh`/`~/.aws`); NEVER modify `/etc`, kernel parameters, bootloader, or system units without a verified backup and symmetrical `revert-*.sh` script; non-destructive `sudo` requiring confirmation. |
+| **`[P0]`** | **Host Stability & Rollback-First** | Mutation containment (no unapproved writes outside project; explicit permission + scope explanation required for other repos; zero touching/inspecting host credentials `~/.ssh`/`~/.aws`); NEVER modify `/etc`, kernel parameters, bootloader, or system units without a verified backup and symmetrical `revert-*.sh` script; non-destructive `sudo` requiring confirmation. |
 | **`[P1]`** | **Invariants & Automated Contracts** | Critical host subsystems in `.agent/INVARIANTS.md` are inviolable; single ADR diary (`docs/adr/decisions.md`); `NOTES.md` heading ban; script syntax validation (`bash -n`). |
 | **`[P2]`** | **Progressive Tuning & Baselines** | One tuning at a time; benchmark baseline before vs after in `.agent/TUNINGS.md` and `.agent/BASELINE.md`. |
 | **`[P3]`** | **Style & Documentation Conventions** | Technical English for agent directives and commits; Conventional Commits; shell script idempotency. |
