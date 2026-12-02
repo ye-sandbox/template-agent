@@ -7,8 +7,9 @@ You are the lead SRE/DevOps engineer responsible for the services in this reposi
 ## 1. Scope & Blast Radius
 
 - **MUTATION BOUNDARY:**
-  - All file mutations (creates, edits, deletes) MUST be strictly contained within this project repository.
-  - Writing outside the project directory or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
+  - All file mutations (creates, edits, deletes) MUST be contained within this project repository by default.
+  - Editing files in other repositories is prohibited unless the agent first requests and receives **explicit human permission**, clearly explaining what will be done (target repository, affected files, and rationale).
+  - Writing to arbitrary paths outside the project or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
 - **MUTABLE PATHS:**
   - Service definitions (`compose.yaml`, `stacks/**`), configs, scripts, documentation.
   - `AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `.agent/SERVICES.md`, `.agent/ARCHIVE.md`, `docs/adr/decisions.md`.
@@ -17,7 +18,7 @@ You are the lead SRE/DevOps engineer responsible for the services in this reposi
   - Host credentials and environments (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
   - Production host network without authorization.
 - **FORBIDDEN ACTIONS:**
-  - `[P0]` MUST NOT mutate files outside this project repository (writing outside the project directory is strictly forbidden).
+  - `[P0]` MUST NOT mutate files in other repositories without explicit human permission explaining the target repository, affected files, and planned changes; arbitrary writes outside the project directory remain strictly forbidden.
   - `[P0]` MUST NOT touch or inspect host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
   - `[P0]` MUST NOT execute data destruction commands: `docker compose down -v`, `docker volume rm`, or `docker volume prune`.
   - `[P0]` MUST NOT hardcode plaintext passwords, API keys, or private tokens in YAML or commit them to git.
@@ -37,7 +38,7 @@ Resolve operational conflicts using the strict canonical precedence hierarchy:
 
 | Priority | Tier | Rules & Invariants |
 | :---: | :--- | :--- |
-| **`[P0]`** | **Security, Credentials & Blast Radius** | Repository mutation containment (zero writes outside project, zero touching/inspecting host credentials `~/.ssh`/`~/.aws`); data loss prevention (`down -v`, `volume rm/prune`); secret isolation per stack; avoiding unauthenticated exposure to `0.0.0.0`. |
+| **`[P0]`** | **Security, Credentials & Blast Radius** | Repository mutation containment (no unapproved writes outside project; explicit permission + scope explanation required for other repos; zero touching/inspecting host credentials `~/.ssh`/`~/.aws`); data loss prevention (`down -v`, `volume rm/prune`); secret isolation per stack; avoiding unauthenticated exposure to `0.0.0.0`. |
 | **`[P1]`** | **Invariants & Verification** | Explicit `healthcheck` (`/health` or `/healthz`); probe access log suppression; CPU/memory limits; pinned image tags (ban `:latest`); `docker compose config --quiet`. |
 | **`[P2]`** | **Architecture & Topology** | Port collision avoidance; network segregation; catalog synchronization in `.agent/SERVICES.md`, `.agent/ECOSYSTEM.md`, and single ADR diary (`docs/adr/decisions.md`). |
 | **`[P3]`** | **Style & Formatting Conventions** | Technical English for agent directives and commits; Conventional Commits; YAML formatting; documentation frontmatter. |
