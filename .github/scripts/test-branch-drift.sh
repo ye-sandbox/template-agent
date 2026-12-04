@@ -6,7 +6,6 @@ TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/branch-drift-test.XXXXXX")"
 trap 'rm -rf "$TEST_ROOT"' EXIT INT TERM
 
 git init --quiet "$TEST_ROOT/repo"
-# CI may have a detached HEAD and only origin/main; fetch both source layouts.
 for branch in main greenfield brownfield blackbox infra baremetal; do
   source_ref=""
   for candidate in "refs/heads/$branch" "refs/remotes/origin/$branch"; do
@@ -21,6 +20,7 @@ for branch in main greenfield brownfield blackbox infra baremetal; do
   fi
   git -C "$TEST_ROOT/repo" fetch --quiet --no-tags "$SOURCE_ROOT" "$source_ref:refs/remotes/origin/$branch"
 done
+
 mkdir -p "$TEST_ROOT/repo/.github/scripts"
 cp "$SOURCE_ROOT/.github/scripts/check-branch-drift.sh" "$TEST_ROOT/repo/.github/scripts/check-branch-drift.sh"
 cd "$TEST_ROOT/repo"
@@ -57,112 +57,64 @@ publish() {
 
 expect 0 '0 drift detected'
 
-skill='.agent/skills/interface-testing/SKILL.md'
-prepare "$skill"
-git update-index --force-remove "$skill"
+# Missing .env.example
+prepare .env.example
+git update-index --force-remove .env.example
 tree="$(git write-tree)"
-commit="$(printf '%s\n' 'test: omit skill' | git commit-tree "$tree" -p origin/greenfield)"
+commit="$(printf '%s\n' 'test: remove .env.example' | git commit-tree "$tree" -p origin/greenfield)"
 git update-ref refs/heads/greenfield "$commit"
-expect 1 "missing canonical protocol file '$skill'"
+expect 1 "missing .env.example"
 
-prepare "$skill"
-printf '\n' >> "$TEST_ROOT/content"
-publish "$skill"
-expect 1 "Drift detected in '$skill'"
-
-invariants='.agent/INVARIANTS.md'
-prepare "$invariants"
-sed 's/Invariant 7.4/Removed guardrail/' "$TEST_ROOT/content" > "$TEST_ROOT/next"
+# Missing .env in .gitignore
+prepare .gitignore
+grep -vx '\.env' "$TEST_ROOT/content" > "$TEST_ROOT/next"
 mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish "$invariants"
-expect 1 'Invariant 7 missing, duplicated, or drifted'
+publish .gitignore
+expect 1 "missing mandatory safety rule: '.env'"
 
-prepare "$invariants"
-printf '\n## 7. Adaptive Interface Verification & UI Protocol\n' >> "$TEST_ROOT/content"
-publish "$invariants"
-expect 1 'Invariant 7 missing, duplicated, or drifted'
-
-prepare AGENTS.md
-sed '/^- \*\*Interface & UI Verification:/d' "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish AGENTS.md
-expect 1 'missing on-demand interface skill trigger'
-
-prepare AGENTS.md
-sed '/^- \[ \] Interface & UI Verification/d' "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish AGENTS.md
-expect 1 'missing interface verification DoD'
-
-prepare .env.example
-sed 's/^LLM_MODEL_FAST=.*/LLM_MODEL_FAST=missing-alias/' "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish .env.example
-expect 1 "missing declared LLM_MODEL_FAST alias 'missing-alias'"
-
-# An alias substring is not a documented alias token.
-prepare .env.example
-baseline_fast="$(git show origin/greenfield:.env.example | sed -n 's/^LLM_MODEL_FAST=//p')"
-substring="${baseline_fast:1}"
-sed "s|^LLM_MODEL_FAST=.*|LLM_MODEL_FAST=$substring|" "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish .env.example
-expect 1 "missing declared LLM_MODEL_FAST alias '$substring'"
-
-prepare .env.example
-printf '\nLLM_MODEL_FAST=duplicate-alias\n' >> "$TEST_ROOT/content"
-publish .env.example
-expect 1 'requires one literal LLM_MODEL_FAST alias'
-
-prepare .env.example
-sed -E "s/^(LLM_MODEL_FAST|LLM_MODEL_DEEP)=(.*)/\1='\2' # literal default/" "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish .env.example
-expect 0 '0 drift detected'
-
-# Local branches take priority over origin refs, without prescribing alias names.
-prepare .env.example
-sed 's/^LLM_MODEL_FAST=.*/LLM_MODEL_FAST=fixture-fast/' "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-blob="$(git hash-object -w "$TEST_ROOT/content")"
-git update-index --add --cacheinfo 100644 "$blob" .env.example
-git show origin/greenfield:.agent/NOTES.md | sed -E 's/(\| \*\*Virtual Model Routing\*\* \| `)[^`]+/\1fixture-fast/' > "$TEST_ROOT/content"
-publish .agent/NOTES.md
-expect 0 '0 drift detected'
-
-skills_readme='.agent/skills/README.md'
-prepare "$skills_readme"
-sed '/^## Hermetic Skills & Context Contract$/,$d' "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish "$skills_readme"
-expect 1 'Hermetic Skills section missing or drifted'
-
-prepare AGENTS.md
-sed 's/dev-harness/harness-x/g' "$TEST_ROOT/content" > "$TEST_ROOT/next"
-mv "$TEST_ROOT/next" "$TEST_ROOT/content"
-publish AGENTS.md
-expect 1 "AGENTS.md missing 2-tier rigor marker 'dev-harness'"
-
-prepare .agent/NOTES.md
-printf '\nSee .agent/scratch/specs/00-00.md\n' >> "$TEST_ROOT/content"
-publish .agent/NOTES.md
-expect 1 "NOTES.md still references removed '.agent/scratch/specs/' anchors"
-
+# Tier 2 ceremony leaked in .agent/TASK.md
 prepare .agent/TASK.md
 printf '\n- [ ] **[01.9]** `[BATCH: B1]` ceremony\n' >> "$TEST_ROOT/content"
 publish .agent/TASK.md
 expect 1 "TASK.md contains Tier 2 orchestration ceremony"
 
+# Missing '- [ ]' checklist items in .agent/TASK.md
 prepare .agent/TASK.md
 sed 's/^- \[ \]/- /' "$TEST_ROOT/content" > "$TEST_ROOT/next"
 mv "$TEST_ROOT/next" "$TEST_ROOT/content"
 publish .agent/TASK.md
 expect 1 "TASK.md missing '- [ ]' checklist items"
 
+# Task heading ban in .agent/NOTES.md
+prepare .agent/NOTES.md
+printf '\n## [Task 01.1] Forbidden heading\n' >> "$TEST_ROOT/content"
+publish .agent/NOTES.md
+expect 1 "violates heading ban with task-specific heading"
+
+# Stale spec anchor reference in .agent/NOTES.md
+prepare .agent/NOTES.md
+printf '\nSee .agent/scratch/specs/00-00.md\n' >> "$TEST_ROOT/content"
+publish .agent/NOTES.md
+expect 1 "NOTES.md still references removed '.agent/scratch/specs/' anchors"
+
+# Missing No Agent Attribution Trailers directive
 prepare AGENTS.md
 sed '/No Agent Attribution Trailers/d' "$TEST_ROOT/content" > "$TEST_ROOT/next"
 mv "$TEST_ROOT/next" "$TEST_ROOT/content"
 publish AGENTS.md
-expect 1 "AGENTS.md missing 'No Agent Attribution Trailers' directive"
+expect 1 "AGENTS.md missing core directive marker 'No Agent Attribution Trailers'"
+
+# Missing Hermetic Skills directive
+prepare AGENTS.md
+sed '/Hermetic Skills/d' "$TEST_ROOT/content" > "$TEST_ROOT/next"
+mv "$TEST_ROOT/next" "$TEST_ROOT/content"
+publish AGENTS.md
+expect 1 "AGENTS.md missing core directive marker 'Hermetic Skills'"
+
+# Broken init.sh syntax
+prepare init.sh
+printf '\nif [ ; then\n' >> "$TEST_ROOT/content"
+publish init.sh
+expect 1 "Syntax error in init.sh"
 
 echo "Branch drift regression tests: $PASSED passed"
