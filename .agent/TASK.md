@@ -12,11 +12,11 @@
 Perform initial reconnaissance on the target system, isolate the session/auth mechanism, define required environment variables in `.env`, and document global attributes in `.agent/ENDPOINTS.md`.
 
 - [ ] Authentication mechanism and session lifecycle identified (cookies, CSRF tokens, required headers).
-- [ ] `.env.example` populated with necessary credentials and connection endpoints.
+- [ ] `.env.example` populated with non-secret template keys required by the target integration.
 - [ ] Section 1 (Global Context) of `.agent/ENDPOINTS.md` completed.
-- [ ] Test harness configured for project stack (e.g., pytest, npm test, cargo test, go test) and smoke test verified.
+- [ ] Test harness configured for project stack (e.g., `pytest`, `npm test`, `cargo test`, `go test`) and `./tests/smoke.sh` verified.
 - [ ] Reproducible minimal cURL call for login or session verification tested successfully.
-- [ ] `README.md` conforms to the repository's maturity stage (`pre-mvp` minimal stub, `mvp` lean operational guide, or `public` landing README; zero template residue or heading emojis — see `readme-standard` skill).
+- [ ] `README.md` updated if setup instructions changed.
 
 ---
 
@@ -30,21 +30,13 @@ Perform initial reconnaissance on the target system, isolate the session/auth me
 
 ## Backlog (Upcoming, in priority order)
 
-- [ ] **[00.2]** Map and dissect the first business endpoint in `.agent/ENDPOINTS.md` — `[endpoints]`
-- [ ] **[01.1]** Implement resilient HTTP client with session, retry, and backoff — `[client]`
-- [ ] **[01.2]** Create mocked fixtures and hermetic test suite — `[tests]`
-- [ ] **[02.1]** Implement data extraction pipeline and DOM/JSON parser — `[parser]`
+- [ ] **[00.2]** Map and dissect the first business endpoint in `.agent/ENDPOINTS.md`
+- [ ] **[01.1]** Implement resilient HTTP client with session, retry, and backoff
+- [ ] **[01.2]** Create mocked fixtures and hermetic test suite
+- [ ] **[02.1]** Implement data extraction pipeline and DOM/JSON parser
 
 ---
 
 ## Release / Cycle Wrap-up (Not the next task)
 
 Release/tag only with explicit human request. When triggered, the ID is `[99.1]`. Do not number feature, hygiene, or CI tasks as `99.x`. Do not calculate next task ID from this section.
-
----
-
-## Future Backlog / Ideas (Unprioritized)
-
-- [ ] In-memory/Redis session caching
-- [ ] Proxy rotation and rate-limit mitigation
-- [ ] Export pipeline to PostgreSQL or message queue

@@ -1,9 +1,9 @@
-# Variáveis de ambiente e credenciais locais (NUNCA COMMITAR)
+# Secrets & credentials — never commit
 .env
 .env.*
 !.env.example
 
-# Dumps de tráfego de rede e dados de sessão
+# Network traffic dumps & session state
 *.har
 *.pcap
 *.pcapng
@@ -14,58 +14,24 @@ downloads/
 tests/fixtures/real/
 *.log
 
-# Python
+# High-frequency junk
+node_modules/
+.venv/
+venv/
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-env/
-build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+build/
 .pytest_cache/
 .coverage
 htmlcov/
-.venv/
-venv/
-ENV/
 
-# Node.js
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
-.pnpm-debug.log*
-*.tsbuildinfo
-
-# Sistema operacional e IDEs
+# OS / IDE / agent scratch
 .DS_Store
 Thumbs.db
-.vscode/
 .idea/
-*.swp
-*.swo
+.vscode/
 .agent/scratch/
-.agent/.cache/
 .worktrees/
-.maestri/
-.multigravity/
-
-# dev-harness local-first state (queue contracts live in git; runtime state does not)
-.harness/queue/done/
-.harness/queue/escalated/
-.harness/worktrees/
+.gemini/
+.claude/
