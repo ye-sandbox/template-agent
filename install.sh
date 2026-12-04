@@ -7,6 +7,7 @@ set -euo pipefail
 
 FORCE_YES=false
 LOCAL_ONLY=false
+WITH_ECOSYSTEM=false
 TARGET_DIR=""
 
 # Parse arguments
@@ -20,11 +21,16 @@ while [[ $# -gt 0 ]]; do
             LOCAL_ONLY=true
             shift
             ;;
+        --with-ecosystem)
+            WITH_ECOSYSTEM=true
+            shift
+            ;;
         -h|--help)
-            echo "Usage: install.sh [-y|--yes|-f|--force] [-l|--local-only|--stealth] [TARGET_DIR]"
+            echo "Usage: install.sh [-y|--yes|-f|--force] [-l|--local-only|--stealth] [--with-ecosystem] [TARGET_DIR]"
             echo ""
             echo "Options:"
             echo "  -l, --local-only, --stealth  Configure stealth mode for enterprise/shared repos (.git/info/exclude + stealth guardrails)"
+            echo "  --with-ecosystem             Include multi-repo topology file (.agent/ECOSYSTEM.md)"
             echo "  -y, --yes, -f, --force       Overwrite files without interactive confirmation"
             echo "  -h, --help                   Show this help message"
             exit 0
@@ -69,7 +75,6 @@ if [ "$LOCAL_ONLY" = true ]; then
 fi
 echo "======================================================="
 
-# Helper to copy (local) or download (remote) files
 fetch_file() {
     local rel_path="$1"
     local dest_path="$2"
@@ -89,7 +94,6 @@ fetch_file() {
     fi
 }
 
-# Helper for interactive confirmations (safe with piped execution)
 ask_confirm() {
     local prompt="$1"
     local reply=""
@@ -129,8 +133,10 @@ else
 fi
 
 # 2. Install files into .agent directory
-mkdir -p "$RESOLVED_TARGET/.agent/skills/interface-testing"
-AGENT_FILES=("INVARIANTS.md" "ECOSYSTEM.md" "TASK.md" "NOTES.md" "ARCHIVE.md" "skills/interface-testing/SKILL.md")
+AGENT_FILES=("INVARIANTS.md" "TASK.md" "NOTES.md" "ARCHIVE.md")
+if [ "$WITH_ECOSYSTEM" = true ]; then
+    AGENT_FILES+=("ECOSYSTEM.md")
+fi
 
 for file in "${AGENT_FILES[@]}"; do
     dest="$RESOLVED_TARGET/.agent/$file"
@@ -162,68 +168,8 @@ else
     echo "✅ docs/adr/decisions.md installed."
 fi
 
-# 4. Install knowledge base schema, template, and canonical cards into .agent/knowledge
-mkdir -p "$RESOLVED_TARGET/.agent/knowledge"
-KNOWLEDGE_FILES=("000-schema.md" "k-000-template.md" "k-001-characterization-test-state-leakage.md")
-
-for file in "${KNOWLEDGE_FILES[@]}"; do
-    dest="$RESOLVED_TARGET/.agent/knowledge/$file"
-    if [ -f "$dest" ]; then
-        if [ "$FORCE_YES" = true ]; then
-            fetch_file ".agent/knowledge/$file" "$dest"
-            echo "✅ .agent/knowledge/$file updated (--force)."
-        else
-            echo "ℹ️  $file already exists in .agent/knowledge/. Retaining existing file."
-        fi
-    else
-        fetch_file ".agent/knowledge/$file" "$dest"
-        echo "✅ .agent/knowledge/$file installed."
-    fi
-done
-
-# 4b. Install canonical lifecycle hooks specification into .agent/hooks
-mkdir -p "$RESOLVED_TARGET/.agent/hooks"
-HOOK_FILES=("README.md" "post-worktree-create.example")
-
-for file in "${HOOK_FILES[@]}"; do
-    dest="$RESOLVED_TARGET/.agent/hooks/$file"
-    if [ -f "$dest" ]; then
-        if [ "$FORCE_YES" = true ]; then
-            fetch_file ".agent/hooks/$file" "$dest"
-            [ "$file" = "post-worktree-create.example" ] && chmod +x "$dest" 2>/dev/null || true
-            echo "✅ .agent/hooks/$file updated (--force)."
-        else
-            echo "ℹ️  $file already exists in .agent/hooks/. Retaining existing file."
-        fi
-    else
-        fetch_file ".agent/hooks/$file" "$dest"
-        [ "$file" = "post-worktree-create.example" ] && chmod +x "$dest" 2>/dev/null || true
-        echo "✅ .agent/hooks/$file installed."
-    fi
-done
-
-# 4c. Install starter skills into .agent/skills
-mkdir -p "$RESOLVED_TARGET/.agent/skills/doop-canvas"
-SKILL_FILES=("doop-canvas/SKILL.md")
-
-for file in "${SKILL_FILES[@]}"; do
-    dest="$RESOLVED_TARGET/.agent/skills/$file"
-    if [ -f "$dest" ]; then
-        if [ "$FORCE_YES" = true ]; then
-            fetch_file ".agent/skills/$file" "$dest"
-            echo "✅ .agent/skills/$file updated (--force)."
-        else
-            echo "ℹ️  $file already exists in .agent/skills/. Retaining existing file."
-        fi
-    else
-        fetch_file ".agent/skills/$file" "$dest"
-        echo "✅ .agent/skills/$file installed."
-    fi
-done
-
-# 5. Apply Local-Only / Stealth Mode configurations if requested
+# 4. Apply Local-Only / Stealth Mode configurations if requested
 if [ "$LOCAL_ONLY" = true ]; then
-    # 4.1 Exclude files in .git/info/exclude
     if command -v git >/dev/null 2>&1 && git -C "$RESOLVED_TARGET" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         REPO_ROOT="$(git -C "$RESOLVED_TARGET" rev-parse --show-toplevel)"
         GIT_DIR="$(git -C "$RESOLVED_TARGET" rev-parse --git-dir)"
@@ -246,7 +192,6 @@ if [ "$LOCAL_ONLY" = true ]; then
         echo "⚠️  Note: Target directory is not a Git repository. Git exclude was not configured."
     fi
 
-    # 3.2 Inject Stealth Guardrail into AGENTS.md
     STEALTH_HEADER="> 🔒 **Enterprise / Local-Only Mode Active:**"
     if [ -f "$RESOLVED_TARGET/AGENTS.md" ] && ! grep -Fq "$STEALTH_HEADER" "$RESOLVED_TARGET/AGENTS.md"; then
         TMP_FILE="$(mktemp "${TMPDIR:-/tmp}/agents-stealth.XXXXXX")"

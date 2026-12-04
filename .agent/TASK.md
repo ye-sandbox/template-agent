@@ -1,8 +1,7 @@
 # TASK.md — Tasks and Roadmap for Legacy Codebase
 
 > Defines WHAT needs to be done. Detailed history lives in `git log`.
-> For Brownfield projects, this file begins with the **Discovery Protocol (Task 00.1)**
-> so the agent audits the codebase before undertaking development.
+> Begins with the **Discovery Protocol (Task 00.1)** so the codebase is audited before edits.
 
 ---
 
@@ -10,15 +9,15 @@
 
 ### [00.1] Project Discovery and Context Mapping (Discovery)
 
-Audit the existing repository to map the real stack, build/run scripts, test suite, application entrypoints, and environment variables, populating `AGENTS.md` with accurate data.
+Audit the existing repository to map the real stack, build/run scripts, test suite, entrypoints, and environment variables, populating `AGENTS.md` with accurate data.
 
-- [ ] Inspect dependency manifests (`package.json`, `pyproject.toml`, `go.mod`, `pom.xml`, etc.) and update `AGENTS.md` with languages, versions, and official package managers.
-- [ ] Identify and verify actual validation commands (local test runner, linter, build) and record them in `AGENTS.md`.
-- [ ] Inspect test suite status (whether existing tests pass 100% or have known failures).
-- [ ] Map primary application entrypoints (HTTP routes, queue workers, CLI scripts, or schedulers).
-- [ ] Audit environment variables and verify that `.env.example` aligns with references in source code.
-- [ ] Document initial quirks or invariants discovered in `.agent/INVARIANTS.md`.
-- [ ] Audit `README.md` against the repository's maturity stage (`pre-mvp`, `mvp`, or `public`), `.env.example`, and entrypoints (zero template residue or heading emojis — see `readme-standard` skill).
+- [ ] Inspect dependency manifests (`package.json`, `pyproject.toml`, `go.mod`, etc.) and record languages, versions, and package managers in `AGENTS.md`.
+- [ ] Identify and verify actual validation commands (test runner, linter, build) in `AGENTS.md`.
+- [ ] Inspect current test suite status (passing vs. known failures).
+- [ ] Map primary application entrypoints (routes, workers, CLI scripts, schedulers).
+- [ ] Audit environment variables and alignment with `.env.example`.
+- [ ] Document initial quirks or legacy constraints in `.agent/INVARIANTS.md`.
+- [ ] Verify `README.md` accurately reflects real entrypoints and commands.
 
 ---
 
@@ -32,18 +31,11 @@ Audit the existing repository to map the real stack, build/run scripts, test sui
 
 ## Backlog (Upcoming, in priority order)
 
-- [ ] **[01.1]** [First business task, bugfix, or feature in legacy] — `[module]`
-- [ ] **[01.2]** [Subsequent task] — `[module]`
+- [ ] **[01.1]** [First business task, bugfix, or characterization suite]
+- [ ] **[01.2]** [Subsequent task]
 
 ---
 
 ## Release / Cycle Wrap-up (Not the next task)
 
 Release/tag only with explicit human request. When triggered, the ID is `[99.1]`. Do not number feature, hygiene, or CI tasks as `99.x`. Do not calculate next task ID from this section.
-
----
-
-## Future Backlog / Ideas (Unprioritized)
-
-- [ ] [Map priority technical debt for characterization test coverage]
-- [ ] [Expand test coverage across critical legacy modules]
