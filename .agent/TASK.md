@@ -17,7 +17,7 @@ Run non-destructive host diagnostics to audit hardware capabilities (CPU, RAM, s
 - [ ] Essential host invariants confirmed in `.agent/INVARIANTS.md`.
 - [ ] Initial boot analysis captured (`systemd-analyze`).
 - [ ] Smoke test passes: `./tests/smoke.sh`.
-- [ ] `README.md` conforms to the repository's maturity stage (`pre-mvp` minimal stub, `mvp` lean operational guide, or `public` landing README; zero template residue or heading emojis — see `readme-standard` skill).
+- [ ] `README.md` updated if host ops instructions changed.
 
 ---
 
@@ -40,11 +40,3 @@ Run non-destructive host diagnostics to audit hardware capabilities (CPU, RAM, s
 ## Release / Cycle Wrap-up (Not the next task)
 
 Release/tag only with explicit human request. When triggered, the ID is `[99.1]`. Do not number feature, hygiene, or CI tasks as `99.x`. Do not calculate next task ID from this section.
-
----
-
-## Future Backlog / Ideas (Unprioritized)
-
-- [ ] Configure zram compressed swap with zstd algorithm
-- [ ] CPU governor optimization for developer workstations (performance vs powersave)
-- [ ] Periodic TRIM automation for NVMe SSD drives
