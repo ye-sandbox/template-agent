@@ -9,15 +9,14 @@
 
 ### [00.1] Map Topology and Provision Baseline Services
 
-Map infrastructure requirements, configure environment variables in `.env.example`, record host ports and volumes in `.agent/SERVICES.md`, and author baseline services in `compose.yaml` (e.g. VictoriaLogs, Uptime Kuma, reverse proxy).
+Map infrastructure requirements, configure environment variables in `.env.example`, record host ports and volumes in `.agent/SERVICES.md`, and author baseline services in `compose.yaml` (e.g., VictoriaLogs, Uptime Kuma, reverse proxy).
 
-- [ ] `compose.yaml` created and validated with `docker compose config`.
+- [ ] `compose.yaml` created and validated with `docker compose config --quiet`.
 - [ ] Ports recorded in `.agent/SERVICES.md` without collisions.
 - [ ] Persistent storage volumes declared with appropriate permissions and host directories.
-- [ ] Healthchecks configured across all provisioned containers.
-- [ ] Memory and CPU limits specified in Compose service blocks.
-- [ ] Ports and sensitive configuration parameters documented in `.env.example`.
-- [ ] `README.md` conforms to the repository's maturity stage (`pre-mvp` minimal stub, `mvp` lean operational guide, or `public` landing README; zero template residue or heading emojis — see `readme-standard` skill).
+- [ ] Healthchecks and CPU/memory limits configured across provisioned containers.
+- [ ] Required variables documented in `.env.example`.
+- [ ] `README.md` updated if setup instructions or exposed services changed.
 
 ---
 
@@ -39,10 +38,3 @@ Map infrastructure requirements, configure environment variables in `.env.exampl
 ## Release / Cycle Wrap-up (Not the next task)
 
 Release/tag only with explicit human request. When triggered, the ID is `[99.1]`. Do not number feature, hygiene, or CI tasks as `99.x`. Do not calculate next task ID from this section.
-
----
-
-## Future Backlog / Ideas (Unprioritized)
-
-- [ ] Integrate Uptime Kuma alerts with webhooks (Discord / Telegram)
-- [ ] Add unified observability dashboard with Grafana and VictoriaMetrics
