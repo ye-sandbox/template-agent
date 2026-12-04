@@ -9,27 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- Mandatory `[BATCH: Bx]`, `[PARALLEL: Wx]`, `Status` state machine, `Type:` / `Read:` / `Paths:` per-subtask ceremony, and `.agent/scratch/specs/<XX-YY>.md` anchors from default `AGENTS.md` and `.agent/TASK.md` on `main` and all five starter branches. The full workflow is preserved in `ye-sandbox/template-agent-swarm`.
+- Retired Tier 2/swarm hub scripts, tests, and long-form specs from `main` (`verify-microcontract.sh`, `microcontract_parser.py`, `bootstrap-worktree.sh`, `test-e2e-orchestration.sh`, `test_microcontract_rules.py`, `verify-llm-contract.sh`, `audit-command-security.sh`, `apply-governance-standards.py`, `audit-ecosystem-standards.py`, `test_interface_migration.py`, `docs/{subagent-topology,worktree-isolation,agent-sandbox,llm-gateway}.md`). The full swarm workflow remains preserved in `ye-sandbox/template-agent-swarm`.
+- Removed speculative `LLM_*`, multi-agent/sandbox/quota tables from `.agent/NOTES.md`, `.agent/skills/interface-testing/`, `.agent/hooks/`, `.agent/knowledge/{000-schema,k-000-template}.md`, and bundled `doop-canvas` skill from default starters (`greenfield`, `brownfield`).
+- Removed mandatory `[BATCH: Bx]`, `[PARALLEL: Wx]`, `Status` state machine, `Type:` / `Read:` / `Paths:` per-subtask ceremony, and `.agent/scratch/specs/<XX-YY>.md` anchors.
 
 ### Added
 
-- End-to-end orchestration lifecycle test (`.github/scripts/test-e2e-orchestration.sh`) wired into CI.
-- `Depends:` micro-contract key with unknown-ID and cycle detection; parallel waves reject serialized shared files (lockfiles, `CHANGELOG.md`, `.agent/TASK.md`, `.agent/NOTES.md`); `[BATCH]` and `[PARALLEL]` tasks with colliding `Paths:` require a dependency.
-- Worker commit integration protocol (dependency order, one-at-a-time cherry-pick with `Verify:`, abort and re-queue on conflict) in `docs/subagent-topology.md` and `docs/worktree-isolation.md`.
-- Batch compaction guidance and an optional per-batch cache metrics record in `docs/subagent-topology.md`.
-- Epic 10 contracts propagated to all five starter branches.
+- Formal YAGNI audit and pruning blueprint in [`docs/yagni-analysis.md`](docs/yagni-analysis.md).
 
 ### Changed
 
-- Aligned `.env.example`, `.agent/NOTES.md`, `docs/llm-gateway.md`, and `.github/scripts/verify-llm-contract.sh` across `main` and all five starter branches with `hydra-llm-router` canonical contracts (`fast` / `deep` defaults, `https://hydra-router.homelab.yegear.dev/v1`, `/v1/models` and `/v1/hydra/models` alias discovery, and `hydra_router_internal` network isolation).
-- 2-tier progressive rigor: Tier 1 lean `- [ ]` `.agent/TASK.md` checklist (`Task | Title | Commit(s) | Date` log, concise backlog); Tier 2 `files_read` / `files_edit` / `verify` micro-contracts in `.harness/queue/` or `harness:ready` issues for `dev-harness`.
-- Drift audit, starter contract assertions, and drift regression tests now enforce the Tier 1/Tier 2 markers, lean `TASK.md` structure, and `No Agent Attribution Trailers` policy across `main` and all five starter branches.
-- Ecosystem governance auditor (`.github/scripts/audit-ecosystem-standards.py`) now scores 2-Tier Progressive Rigor, Hermetic Skills, lean `TASK.md`, `.harness/` gitignore rules, `No Agent Attribution Trailers`, and `hydra-llm-router` alignment across a 140-point normalized rubric.
-- Ecosystem governance migrator (`.github/scripts/apply-governance-standards.py`) updated to canonical `default-tier`/`escalation-tier`, `files_read`/`files_edit`/`verify`, `hydra-llm-router` contracts, and idempotent `No Agent Attribution Trailers` + BAD/GOOD contrast pair injection under `--include-two-tier` / `--all-standards`.
-- `.gitignore` on every branch ignores `.harness/queue/done/`, `.harness/queue/escalated/`, and `.harness/worktrees/`.
-- Micro-contract parsing and validation moved to `.github/scripts/microcontract_parser.py` behind the unchanged `verify-microcontract.sh` CLI.
-- Default worker models are provider-neutral tiers (`WORKER_MODEL_DEFAULT_TIER`, `WORKER_MODEL_ESCALATION_TIER`).
-- Legacy Portuguese ADR rows translated to Technical English.
+- Simplified `AGENTS.md`, `.agent/NOTES.md`, `.agent/TASK.md`, and `.gitignore` across `main` and all five starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) to a lean YAGNI baseline while preserving domain-specific assets (`ENDPOINTS.md`, `SERVICES.md` + `compose.yaml.example` + `infra/docs/`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/`).
+- Reset `.env.example` to a clean empty template across all six branches.
+- Made `.agent/ECOSYSTEM.md` opt-in via `--with-ecosystem` in `greenfield/init.sh` (keeping `--standalone` as a backward-compatible alias) and `brownfield/install.sh`.
+- Simplified `.github/scripts/check-branch-drift.sh`, `.github/scripts/test-branch-drift.sh`, `.github/scripts/assert-starter-contracts.sh`, and `.github/workflows/ci.yml` to enforce core invariants and real domain contracts.
 
 ## [1.4.0] - 2026-11-13
 

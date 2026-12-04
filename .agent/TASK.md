@@ -10,15 +10,7 @@
 
 ## Active Task
 
-### [12.1] YAGNI Pruning & Starter Baseline Simplification
-
-Execute the staged YAGNI pruning plan documented in `docs/yagni-analysis.md` across `main` and all 5 starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) after plan approval. Atomic per-branch commits; no cross-branch merges.
-
-- [ ] Phase 1 (`main`): Decouple `check-branch-drift.sh`, `test-branch-drift.sh`, and `assert-starter-contracts.sh` from speculative contracts (`LLM_*`, Tier 2 `NOTES.md` tables, `interface-testing`, `hooks/`, `knowledge/000-*`, stale `APPROVED` check).
-- [ ] Phase 2 (`main`): Prune retired Tier 2 / Hydra / overbuilt hub scripts and docs (`verify-microcontract.sh`, `microcontract_parser.py`, `bootstrap-worktree.sh`, `test-e2e-orchestration.sh`, `verify-llm-contract.sh`, `audit-command-security.sh`, `docs/{subagent-topology,worktree-isolation,agent-sandbox,llm-gateway}.md`, and CI governance migrator/auditor wiring) and update `.github/workflows/ci.yml`.
-- [ ] Phase 3 (`main`): Slim down `AGENTS.md`, `.agent/NOTES.md`, `.gitignore`, and reset `.env.example` to a clean empty template; remove speculative `.agent/skills/interface-testing/`, `.agent/hooks/`, and `.agent/knowledge/{000-schema,k-000-template}.md`.
-- [ ] Phase 4 (starters): Propagate the lean baseline (`AGENTS.md`, `.agent/NOTES.md`, clean `.env.example`, minimal `.gitignore`, opt-in `ECOSYSTEM.md`, domain-only skills/invariants) across `greenfield`, `brownfield`, `blackbox`, `infra`, and `baremetal`, keeping `init.sh` and `install.sh` file lists aligned.
-- [ ] Phase 5 (`main`): Run `./.github/scripts/check-branch-drift.sh && ./.github/scripts/test-all-starters.sh && git diff --check`, synchronize `README.md`, `README.pt-br.md`, `CHANGELOG.md`, and append ADR to `docs/adr/decisions.md`.
+*(None — `[12.1]` complete; review `[11.1]` in Backlog to close or drop.)*
 
 ---
 
@@ -81,6 +73,7 @@ Execute the staged YAGNI pruning plan documented in `docs/yagni-analysis.md` acr
 | `[11.2]` | Adopt 2-tier progressive rigor; preserve swarm workflow in `ye-sandbox/template-agent-swarm` | `18dd7aa`, `9ef671d`, `876c69e`, `eb1a348`, `be14085`, `2684fb8`, `467e26b`, `1036294` (main), `addfb6c` (greenfield), `cf10328` (brownfield), `ed77ce7` (blackbox), `ac3e312` (infra), `4a233b9` (baremetal) | 2026-11-17 |
 | `[11.3]` | Integrate host-agnostic `doop-canvas` visual alignment skill into `greenfield`, `brownfield`, and `main` | `bbd20c1` (greenfield), `e6c1bbc` (brownfield) | 2026-11-28 |
 | `[11.4]` | Add Before/After comparison workflow to `doop-canvas` skill | `7bcb7c3` (greenfield), `1c1e4bd` (brownfield) | 2026-11-28 |
+| `[12.1]` | YAGNI pruning & starter baseline simplification | `f209ed3`, `a0b2e09`, `2ea48e8`, `aa2111b`, `09cfb17` (main), `f9be7c4` (greenfield), `87c70b0` (brownfield), `002732c` (blackbox), `e03946a` (infra), `8855814` (baremetal) | 2026-12-03 |
 
 ---
 

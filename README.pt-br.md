@@ -41,8 +41,8 @@ flowchart TD
 
 | Branch | Escopo Alvo | Artefatos Principais | Mecanismo Primário |
 | :--- | :--- | :--- | :--- |
-| **`greenfield`** | Projetos novos construídos do zero | `docs/adr/decisions.md`, `.agent/skills/`, `init.sh` | Raiz Git limpa, diário de decisões ADR, setup arquitetural aberto. |
-| **`brownfield`** | Bases de código existentes e legados | `.agent/INVARIANTS.md`, `.agent/ECOSYSTEM.md`, `install.sh` | Injeção não destrutiva, cercas de Chesterton, Task 00 Discovery. |
+| **`greenfield`** | Projetos novos construídos do zero | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Raiz Git limpa, diário de decisões ADR, `--with-ecosystem` opt-in. |
+| **`brownfield`** | Bases de código existentes e legados | `.agent/INVARIANTS.md`, `install.sh` | Injeção não destrutiva, cercas de Chesterton, Task 00 Discovery, `--with-ecosystem` opt-in. |
 | **`blackbox`** | Engenharia reversa e APIs fechadas | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Catálogo de rotas descobertas, fixtures de replay, rate limits defensivos. |
 | **`infra`** | Docker Compose, serviços e Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Topologia de serviços, healthchecks estritos, limites de memória. |
 | **`baremetal`** | Otimização de workstation e SO | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Scripts rollback-first, inventário de sistema, proteção de kernel. |
@@ -73,7 +73,7 @@ rm -rf .git && git init -b main && git add . && git commit -m "chore: initial se
 ```
 
 **Primeiro prompt para o agente:**
-> "Leia AGENTS.md, .agent/TASK.md, .agent/NOTES.md e as skills em .agent/skills/. Apresente seu plano de implementação para a Tarefa Ativa do TASK.md antes de alterar qualquer código."
+> "Leia AGENTS.md, .agent/TASK.md e .agent/NOTES.md. Apresente seu plano de implementação para a Tarefa [00.1] Project Bootstrap & Stack Setup antes de alterar qualquer código."
 
 ### 2. Adotando em um Projeto Existente (Brownfield)
 
@@ -157,23 +157,13 @@ rm -rf .git && git init -b main && git add . && git commit -m "chore: initial se
 
 ## Configuração
 
-Variáveis de configuração definidas no `.env.example` e variáveis em nível de hub:
+O `.env.example` é entregue como um template limpo e vazio na `main` e nos cinco starters para que cada projeto declare apenas as variáveis de que realmente precisa.
 
 | Variável | Descrição | Padrão | Obrigatório |
 | :--- | :--- | :--- | :--- |
-| `APP_ENV` | Modo de ambiente de execução da aplicação (`development`, `production`, `test`) | `development` | Não |
-| `APP_PORT` | Porta de escuta do servidor HTTP | `8000` | Não |
-| `APP_SECRET_KEY` | Chave criptográfica para assinatura e cifragem de sessões | `change-me-in-production` | Sim (em produção) |
-| `DATABASE_URL` | String de conexão PostgreSQL do banco de dados persistente principal | `postgresql://user:password@localhost:5432/dbname` | Não |
-| `REDIS_URL` | String de conexão Redis para broker de fila, cache e mensageria | `redis://localhost:6379/0` | Não |
-| `LLM_BASE_URL` | URL base do gateway LLM compatível com OpenAI v1 (Hydra LLM Router) | `http://hydra-llm-router:3000/v1` | Não |
-| `LLM_API_KEY` | Token de autenticação do gateway correspondente ao tier alocado | `sk-replace-with-hydra-tier-token` | Sim (ao usar LLM) |
-| `LLM_MODEL_FAST` | Alias do modelo virtual de baixa latência para classificação e parsing | `fast` | Não |
-| `LLM_MODEL_DEEP` | Alias do modelo virtual para raciocínio profundo com orçamento de reasoning | `deep` | Não |
-| `LLM_TIMEOUT_SECONDS` | Timeout do cliente HTTP em segundos para chamadas de reasoning | `180` | Não |
 | `TEMPLATE_REPO_URL` | Sobrescrita de URL do repositório upstream para mirrors corporativos e forks | `https://github.com/ye-sandbox/template-agent.git` | Não |
 
-A tabela apresenta os valores padrão de `main`. Cada starter mantém seu próprio `.env.example`; a auditoria de deriva compara os aliases com o contrato de roteamento da respectiva branch. `TEMPLATE_REPO_URL` é uma opção dos instaladores, não uma entrada no `.env.example` do hub.
+`TEMPLATE_REPO_URL` é uma opção dos instaladores (`init.sh` / `install.sh`), não uma entrada no `.env.example`.
 
 ## Matriz de Governança e Decisão
 
@@ -255,73 +245,28 @@ git checkout baremetal && git merge upstream/baremetal
 
 ```text
 ├── .agent/
-│   ├── TASK.md               # Tarefa ativa, status de execução e log de roadmap
-│   ├── NOTES.md              # Contratos arquiteturais e gotchas de runtime
-│   ├── ARCHIVE.md            # Tarefas arquivadas de ciclos anteriores
-│   ├── hooks/                # Hooks padronizados de ciclo de vida (post-worktree-create, pre-verify)
-│   └── knowledge/            # Cards modulares de runtime e plataforma
+│   ├── TASK.md               # Tarefa ativa, log de concluídas e backlog
+│   ├── NOTES.md              # Contratos ativos e armadilhas do hub
+│   ├── INVARIANTS.md         # Invariantes de isolamento entre branches e segurança
+│   └── ARCHIVE.md            # Tarefas arquivadas de ciclos anteriores
 ├── .github/
 │   ├── workflows/ci.yml      # Workflow de CI para matriz multibranch
-│   └── scripts/              # Validação de drift, bootstrap fast-link, contratos e linter de LLM
+│   └── scripts/              # Auditoria de deriva e asserções de contratos dos starters
 ├── docs/
 │   ├── adr/decisions.md      # Registros consolidados de decisão arquitetural
-│   ├── agent-sandbox.md      # Especificações de sandbox hermético via Bubblewrap e contêineres
-│   ├── llm-gateway.md        # Integração com gateway OpenAI v1, modelos virtuais e isolamento de rede
-│   ├── subagent-topology.md  # Papéis de subagentes em 3 tiers e contratos de delegação
-│   └── worktree-isolation.md # Ciclo de vida de worktree, CLI fast-link e hooks de ciclo de vida
-├── .env.example              # Esquema canônico de variáveis de ambiente
+│   └── yagni-analysis.md     # Análise YAGNI e plano de simplificação
+├── .env.example              # Template limpo de variáveis de ambiente
 ├── AGENTS.md                 # Constituição do repositório e regras de engenharia
 ├── CHANGELOG.md              # Notas de versão e histórico do ecossistema
 ├── README.md                 # Documentação em inglês
 └── README.pt-br.md           # Documentação em português (Brasil)
 ```
 
-### Verificação Adaptativa de Interfaces
+### Baseline Enxuta e Skills Herméticas
 
-Os cinco starters incluem a [skill interface-testing](.agent/skills/interface-testing/SKILL.md) e o [Invariante 7](.agent/INVARIANTS.md#7-adaptive-interface-verification--ui-protocol) compartilhado. A injeção Brownfield instala a skill nos modos padrão e stealth, preservando arquivos existentes quando nenhuma opção de sobrescrita é fornecida.
+Cada starter entrega apenas a governança essencial (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, `.env.example` limpo, `.gitignore`) somada aos artefatos específicos de seu domínio (`ENDPOINTS.md` na `blackbox`, `SERVICES.md` + `compose.yaml.example` + `docs/` na `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` na `baremetal`). A topologia multi-repo (`.agent/ECOSYSTEM.md`) é opt-in via `--with-ecosystem` em `greenfield` e `brownfield`.
 
-Carregue a skill apenas para tarefas de UI, preview ou componentes frontend. No T3 Code, o contrato cobre verificações de preview/device, localizadores de snapshots e encerramento das sessões. Em CLI/CI headless, use builds não bloqueantes, testes de componentes e E2E headless. Pesquisas de documentação estática usam ferramentas HTTP/busca.
-
-A auditoria de deriva compara a skill byte a byte e compara somente o Invariante 7, preservando as demais restrições de cada starter. As asserções dos projetos gerados verificam a instalação da skill, das quatro restrições e das diretrizes de contexto/DoD para UI.
-
-### Rigor Progressivo em 2 Níveis e Skills Herméticas
-
-O trabalho interativo (Tier 1, padrão) acompanha a tarefa ativa como um checklist enxuto `- [ ]` em `.agent/TASK.md`, validado pelos comandos canônicos de validação do repositório e pelo Definition of Done do `AGENTS.md`. O trabalho autônomo (Tier 2) usa micro-contratos estritos (`files_read`, `files_edit`, `verify`) em `.harness/queue/<id>.{md,yaml}` ou em Issues do GitHub com `harness:ready`, consumidos pelo `dev-harness`. Os hooks de ciclo de vida em `.agent/hooks/` (`post-worktree-create`, `pre-verify`, `post-worktree-teardown`) mantêm todo starter compatível com o `dev-harness`, e o `.gitignore` de cada starter ignora `.harness/queue/done/`, `.harness/queue/escalated/` e `.harness/worktrees/`.
-
-O fluxo anterior com `[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/` para projetos pesados de swarm no T3 Code está preservado em [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Os scripts `verify-microcontract.sh` e `bootstrap-worktree.sh` e os guias [`docs/subagent-topology.md`](docs/subagent-topology.md) e [`docs/worktree-isolation.md`](docs/worktree-isolation.md) permanecem para esse fluxo.
-
-Pelo Contrato de Skills Herméticas, skills procedurais devem estar contidas em `.agent/skills/` ou ser injetadas diretamente no prompt da tarefa, sem varreduras no filesystem do host. O script `.github/scripts/check-branch-drift.sh` audita os marcadores Tier 1/Tier 2, a estrutura enxuta do `TASK.md` (tabela `Task | Title | Commit(s) | Date`, checklist `- [ ]`, sem cerimônia de orquestração), as regras de ignore de `.harness/`, as diretrizes de Skills Herméticas e a política `No Agent Attribution Trailers` entre a `main` e os cinco starters.
-
-### Ferramentas de Governança do Ecossistema
-
-As ferramentas exigem Python 3. Execute-as a partir de um checkout da branch `main` do hub: a auditoria de interfaces e a migração opt-in leem a skill e os invariantes canônicos desse checkout. O auditor lê os arquivos dos projetos sem alterá-los; sua pontuação heurística não certifica o comportamento da aplicação.
-
-```bash
-python3 .github/scripts/audit-ecosystem-standards.py /path/to/project --format markdown --output /tmp/governance-audit.md
-python3 .github/scripts/audit-ecosystem-standards.py /path/to/project --format json --fail-under 90
-python3 .github/scripts/apply-governance-standards.py /path/to/project --dry-run
-```
-
-Ambas as ferramentas aceitam o caminho de um repositório ou de um diretório de repositórios, com `--dir`/`-d` como alternativa ao argumento posicional. Sem caminho, a busca começa em `~/github`. Buscas em diretórios excluem nomes de repositórios que contenham `template-agent`, `agent-skills`, `.github`, `yegear1` ou `org-ye-sandbox`; `--exclude NAME ...` substitui essa lista e `--no-exclude` a desativa. Um repositório apontado diretamente ignora as exclusões por nome. Somente a migração aceita `--repo NAME`, um filtro por nome exato; somente o auditor aceita `--max-depth` (padrão `4`), `--format table|markdown|json`, `--output` e `--verbose`.
-
-A auditoria mantém os campos existentes dos relatórios e acrescenta verificações dos bytes canônicos da skill, dos quatro blocos do Invariante 7, da referência de contexto sob demanda, do DoD de UI para os dois runtimes, dos marcadores 2-Tier, do `TASK.md` enxuto, das regras `.harness/` no `.gitignore`, de Skills Herméticas, de `No Agent Attribution Trailers` e do alinhamento ao `hydra-llm-router`. A pontuação é arredondada a partir de `(pontos legados + pontos de interface + pontos 2-tier) / 140 * 100`: os critérios legados somam 100 pontos, interface soma 20 e 2-Tier/governança soma 20. `--fail-under N` encerra com código `1` quando a média dos repositórios encontrados e incluídos fica abaixo de `N`; um resultado vazio não aciona essa falha.
-
-A migração padrão continua tratando da consolidação de ADRs, limpeza de NOTES, contratos de colaboração (`default-tier` / `escalation-tier`, `files_read` / `files_edit` / `verify`, `hydra-llm-router`) e diretrizes de governança. ADRs legados em Markdown suportados são consolidados sem descartar decisões distintas com o mesmo título; arquivos auxiliares não suportados, caminhos inseguros ou conteúdo ilegível bloqueiam a limpeza dos ADRs e preservam a árvore de origem com diagnósticos. Esse comportamento é separado das flags opt-in descritas abaixo.
-
-Para adicionar contratos de interface e/ou upgrades de Rigor Progressivo 2-Tier, simule e depois aplique as mesmas flags explícitas:
-
-```bash
-python3 .github/scripts/apply-governance-standards.py /path/to/project --include-interface-contracts --dry-run
-python3 .github/scripts/apply-governance-standards.py /path/to/project --include-two-tier --dry-run
-python3 .github/scripts/apply-governance-standards.py /path/to/project --all-standards --dry-run
-python3 .github/scripts/apply-governance-standards.py /path/to/project --all-standards
-```
-
-O opt-in `--include-interface-contracts` instala a [skill interface-testing](.agent/skills/interface-testing/SKILL.md) canônica, adiciona os Invariantes 7.1–7.4 compartilhados ausentes e acrescenta as diretrizes de contexto/DoD adaptadas ao runtime preservando invariantes e limites específicos do projeto. O opt-in `--include-two-tier` atualiza o `AGENTS.md` para Rigor Progressivo 2-Tier, Skills Herméticas e a política `No Agent Attribution Trailers` + par BAD/GOOD (removendo regras obsoletas de `[BATCH: Bx]`, `Pre-Approved` e spec-anchors), limpa cerimônias ativas no `.agent/TASK.md`, adiciona regras `.harness/` no `.gitignore`, provisiona `.agent/hooks/README.md` quando ausente e alinha `.env.example` / `.agent/NOTES.md` ao `hydra-llm-router`. `--all-standards` ativa ambos os opt-ins juntos. O dry-run não grava nada; reaplicar contratos completos e inalterados não gera diff. Ambas as flags também executam as transformações padrão; examine as alterações propostas por elas.
-
-Bytes de skill personalizados, invariantes compartilhados divergentes ou duplicados, diretrizes de interface personalizadas, seções ambíguas e caminhos de interface ilegíveis ou com links simbólicos exigem conciliação manual. Uma falha na pré-validação de interfaces deixa aquele repositório inalterado e informa o caminho ou contrato a revisar; resolva o diagnóstico e repita o dry-run. A CLI encerra com código `1` se alguma migração de interface for bloqueada, mas outros repositórios na mesma busca ainda podem ser processados.
-
-O CI executa os autotestes de auditoria e migração no Ubuntu e no macOS. O autoteste de migração inclui as fixtures descartáveis em [test_interface_migration.py](.github/scripts/tests/test_interface_migration.py), cobrindo preservação, conflitos, dry-run, reaplicação e conformidade com a auditoria de interfaces.
+O fluxo pesado de swarm (`[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/`) segue preservado separadamente em [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Pelo contrato de Skills Herméticas, skills procedurais ficam em `.agent/skills/` apenas quando o projeto precisa delas ou são injetadas diretamente no prompt da tarefa, sem varreduras no filesystem do host.
 
 ### Comandos de Validação
 
@@ -331,23 +276,6 @@ O CI executa os autotestes de auditoria e migração no Ubuntu e no macOS. O aut
 
 # Testar a detecção de deriva em refs Git locais descartáveis
 bash .github/scripts/test-branch-drift.sh
-
-# Validar definições de micro-contrato e guardrails de isolamento por worktree
-.github/scripts/verify-microcontract.sh
-
-# Auditar segurança de comandos e guardrails de raio de explosão
-.github/scripts/audit-command-security.sh
-
-# Bootstrap fast-link de dependências (.venv, node_modules) e hooks de ciclo de vida
-.github/scripts/bootstrap-worktree.sh --self-test
-
-# Validar contratos do LLM gateway, isolamento de rede e roteamento de modelos virtuais
-.github/scripts/verify-llm-contract.sh self-test
-
-# Validar auditoria e migração do ecossistema com fixtures herméticas
-python3 .github/scripts/audit-ecosystem-standards.py --self-test
-python3 .github/scripts/apply-governance-standards.py --self-test
-python3 .github/scripts/audit-ecosystem-standards.py . --no-exclude --fail-under 90
 
 # Executar suíte de testes de ponta a ponta dos starters
 .github/scripts/test-all-starters.sh

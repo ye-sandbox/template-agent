@@ -41,8 +41,8 @@ flowchart TD
 
 | Branch | Target Scope | Core Artifacts | Primary Mechanism |
 | :--- | :--- | :--- | :--- |
-| **`greenfield`** | Clean projects built from scratch | `docs/adr/decisions.md`, `.agent/skills/`, `init.sh` | Clean git root, ADR decision diary, decoupled stack constraints. |
-| **`brownfield`** | Existing and legacy codebases | `.agent/INVARIANTS.md`, `.agent/ECOSYSTEM.md`, `install.sh` | Non-destructive injection, Chesterton's fences, Task 00 Discovery. |
+| **`greenfield`** | Clean projects built from scratch | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Clean git root, ADR decision diary, opt-in `--with-ecosystem`. |
+| **`brownfield`** | Existing and legacy codebases | `.agent/INVARIANTS.md`, `install.sh` | Non-destructive injection, Chesterton's fences, Task 00 Discovery, opt-in `--with-ecosystem`. |
 | **`blackbox`** | Reverse engineering and closed APIs | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Route discovery catalog, replay fixtures, defensive rate limits. |
 | **`infra`** | Docker Compose, services, and Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Service topology, strict healthchecks, memory boundaries. |
 | **`baremetal`** | Workstation and host OS tuning | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Rollback-first scripts, system inventory, kernel parameter safety. |
@@ -73,7 +73,7 @@ rm -rf .git && git init -b main && git add . && git commit -m "chore: initial se
 ```
 
 **First prompt for the agent:**
-> "Read AGENTS.md, .agent/TASK.md, .agent/NOTES.md, and skills in .agent/skills/. Present your implementation plan for the Active Task in TASK.md before modifying any code."
+> "Read AGENTS.md, .agent/TASK.md, and .agent/NOTES.md. Present your implementation plan for Task [00.1] Project Bootstrap & Stack Setup before modifying any code."
 
 ### 2. Adopting in an Existing Project (Brownfield)
 
@@ -157,23 +157,13 @@ rm -rf .git && git init -b main && git add . && git commit -m "chore: initial se
 
 ## Configuration
 
-Configuration variables defined in `.env.example` along with hub-level environment variables:
+`.env.example` ships as a clean, empty template on `main` and all five starters so projects define only the variables they actually need.
 
 | Variable | Description | Default | Required |
 | :--- | :--- | :--- | :--- |
-| `APP_ENV` | Application runtime environment mode (`development`, `production`, `test`) | `development` | No |
-| `APP_PORT` | HTTP server listening port | `8000` | No |
-| `APP_SECRET_KEY` | Cryptographic secret key for session encryption and signing | `change-me-in-production` | Yes (in production) |
-| `DATABASE_URL` | PostgreSQL connection string for primary persistent datastore | `postgresql://user:password@localhost:5432/dbname` | No |
-| `REDIS_URL` | Redis connection string for broker, cache, and queue storage | `redis://localhost:6379/0` | No |
-| `LLM_BASE_URL` | OpenAI v1-compatible LLM Gateway endpoint URL (Hydra LLM Router) | `http://hydra-llm-router:3000/v1` | No |
-| `LLM_API_KEY` | Gateway authentication token corresponding to provisioned tier | `sk-replace-with-hydra-tier-token` | Yes (when LLM enabled) |
-| `LLM_MODEL_FAST` | Low-latency virtual model alias for intent classification and parsing | `fast` | No |
-| `LLM_MODEL_DEEP` | Reasoning virtual model alias with extended reasoning token budget | `deep` | No |
-| `LLM_TIMEOUT_SECONDS` | HTTP client timeout budget in seconds for reasoning completions | `180` | No |
 | `TEMPLATE_REPO_URL` | Upstream repository URL override for enterprise mirrors and forks | `https://github.com/ye-sandbox/template-agent.git` | No |
 
-The table lists defaults on `main`. Each starter retains its own `.env.example`; the drift audit checks model aliases against that branch's routing contract. `TEMPLATE_REPO_URL` is an installer override, not an entry in the hub's `.env.example`.
+`TEMPLATE_REPO_URL` is an installer override for `init.sh` / `install.sh`, not an entry in `.env.example`.
 
 ## Governance & Decision Matrix
 
@@ -256,72 +246,27 @@ git checkout baremetal && git merge upstream/baremetal
 ```text
 ├── .agent/
 │   ├── TASK.md               # Active task checklist, completed log, and backlog
-│   ├── NOTES.md              # Architectural contracts and runtime gotchas
-│   ├── ARCHIVE.md            # Archived completed tasks from past releases
-│   ├── hooks/                # Standardized project lifecycle hooks (post-worktree-create, pre-verify)
-│   └── knowledge/            # Modular runtime cards and platform gotchas
+│   ├── NOTES.md              # Active hub contracts and pitfalls
+│   ├── INVARIANTS.md         # Cross-branch isolation and security invariants
+│   └── ARCHIVE.md            # Archived completed tasks from past releases
 ├── .github/
 │   ├── workflows/ci.yml      # CI workflow for multi-branch matrix validation
-│   └── scripts/              # Branch drift, fast-link bootstrap, contract assertions & LLM linter
+│   └── scripts/              # Branch drift audit and starter contract assertions
 ├── docs/
 │   ├── adr/decisions.md      # Consolidated architectural decision records
-│   ├── agent-sandbox.md      # Dual-tier hermetic sandbox & container isolation
-│   ├── llm-gateway.md        # OpenAI v1 gateway integration, virtual models & network isolation
-│   ├── subagent-topology.md  # 3-tier subagent roles and delegation contracts
-│   └── worktree-isolation.md # Worktree lifecycle, fast-link CLI, and lifecycle hooks
-├── .env.example              # Canonical environment configuration schema
+│   └── yagni-analysis.md     # YAGNI audit and pruning blueprint
+├── .env.example              # Clean environment file template
 ├── AGENTS.md                 # Repository constitution and engineering rules
 ├── CHANGELOG.md              # Versioned release notes and ecosystem history
 ├── README.md                 # English documentation
 └── README.pt-br.md           # Portuguese (Brasil) documentation
 ```
 
-### Adaptive Interface Verification
+### Lean Baseline & Hermetic Skills
 
-All five starters include the [interface-testing skill](.agent/skills/interface-testing/SKILL.md) and the shared [Invariant 7](.agent/INVARIANTS.md#7-adaptive-interface-verification--ui-protocol). Brownfield injection installs the skill in both standard and stealth modes, preserving existing files unless an overwrite flag is supplied.
+Each starter ships only the core governance files (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, clean `.env.example`, `.gitignore`) plus artifacts specific to its domain (`ENDPOINTS.md` on `blackbox`, `SERVICES.md` + `compose.yaml.example` + `docs/` on `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` on `baremetal`). Multi-repo topology (`.agent/ECOSYSTEM.md`) is opt-in via `--with-ecosystem` on `greenfield` and `brownfield`.
 
-Load the skill only for UI, preview, or frontend component work. In T3 Code, the contract covers preview/device checks, snapshot locators, and session cleanup. In headless CLI/CI, use non-blocking build, component, and headless E2E checks. Static documentation research uses HTTP/search tools.
-
-The drift audit compares the skill byte for byte and compares only Invariant 7, preserving each starter's other fences. Generated-project assertions verify that the skill, all four guardrails, and the UI context/DoD directives reach installed projects.
-
-### 2-Tier Progressive Rigor & Hermetic Skills
-
-Interactive work (Tier 1, default) tracks the active task as a lean `- [ ]` checklist in `.agent/TASK.md`, validated by the repository's canonical validation commands and the Definition of Done in `AGENTS.md`. Autonomous work (Tier 2) uses strict micro-contracts (`files_read`, `files_edit`, `verify`) stored in `.harness/queue/<id>.{md,yaml}` or `harness:ready` GitHub Issues consumed by `dev-harness`. The lifecycle hooks in `.agent/hooks/` (`post-worktree-create`, `pre-verify`, `post-worktree-teardown`) keep every starter compatible with `dev-harness`, and every starter `.gitignore` ignores `.harness/queue/done/`, `.harness/queue/escalated/`, and `.harness/worktrees/`.
-
-The previous `[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/` workflow for heavy T3 Code swarm projects is preserved in [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). The hub scripts `verify-microcontract.sh` and `bootstrap-worktree.sh` and the guides in [`docs/subagent-topology.md`](docs/subagent-topology.md) and [`docs/worktree-isolation.md`](docs/worktree-isolation.md) remain for that workflow.
-
-Under the Hermetic Skills & Context Contract, procedural skills must reside in `.agent/skills/` or be injected into the task prompt rather than searched across the host filesystem. `.github/scripts/check-branch-drift.sh` enforces the Tier 1/Tier 2 markers, the lean `TASK.md` structure (`Task | Title | Commit(s) | Date` log, `- [ ]` checklist, no orchestration ceremony), the `.harness/` ignore rules, the Hermetic Skills directives, and the `No Agent Attribution Trailers` policy across `main` and all five starters.
-
-### Ecosystem Governance Tools
-
-Python 3 is required. Run these tools from a checkout of the hub's `main` branch: interface auditing and opt-in migration read the canonical skill and invariants from that checkout. The auditor reads project files without changing them; its heuristic score does not certify application behavior.
-
-```bash
-python3 .github/scripts/audit-ecosystem-standards.py /path/to/project --format markdown --output /tmp/governance-audit.md
-python3 .github/scripts/audit-ecosystem-standards.py /path/to/project --format json --fail-under 90
-python3 .github/scripts/apply-governance-standards.py /path/to/project --dry-run
-```
-
-Both tools accept a repository path or a directory of repositories, with `--dir`/`-d` as an alternative to the positional path. Omitting the path scans `~/github`. Directory scans exclude repository names containing `template-agent`, `agent-skills`, `.github`, `yegear1`, or `org-ye-sandbox`; `--exclude NAME ...` replaces that list, and `--no-exclude` disables it. A direct repository target bypasses name exclusions. Only migration supports `--repo NAME`, an exact repository-name filter; only the auditor supports `--max-depth` (default `4`), `--format table|markdown|json`, `--output`, and `--verbose`.
-
-The audit retains its existing report fields and adds checks for canonical interface skill bytes, all four Invariant 7 blocks, the on-demand context reference, the dual-runtime UI DoD, 2-Tier rigor markers, lean `TASK.md`, `.harness/` ignores, Hermetic Skills, `No Agent Attribution Trailers`, and `hydra-llm-router` alignment. Scores are rounded from `(legacy points + interface points + two-tier points) / 140 * 100`: the legacy rubric contributes 100 points, interface checks contribute 20, and 2-Tier/governance checks contribute 20. `--fail-under N` exits `1` when the average score of the discovered, included repositories is below `N`; an empty result does not trigger that failure.
-
-Default migration behavior remains ADR consolidation, NOTES cleanup, collaboration contracts (`default-tier` / `escalation-tier`, `files_read` / `files_edit` / `verify`, `hydra-llm-router`), and governance directives. Supported legacy Markdown ADRs are consolidated without discarding distinct decisions that share a title; unsupported assets, unsafe paths, or unreadable content block ADR cleanup and retain the source tree with diagnostics. This is separate from the opt-in flags below.
-
-To add interface contracts and/or 2-Tier Progressive Rigor upgrades, preview and then apply the same explicit flag(s):
-
-```bash
-python3 .github/scripts/apply-governance-standards.py /path/to/project --include-interface-contracts --dry-run
-python3 .github/scripts/apply-governance-standards.py /path/to/project --include-two-tier --dry-run
-python3 .github/scripts/apply-governance-standards.py /path/to/project --all-standards --dry-run
-python3 .github/scripts/apply-governance-standards.py /path/to/project --all-standards
-```
-
-The `--include-interface-contracts` opt-in installs the canonical [interface-testing skill](.agent/skills/interface-testing/SKILL.md), adds missing shared Invariants 7.1–7.4, and adds the runtime-aware AGENTS context/DoD directives while preserving project-specific invariants and failure thresholds. The `--include-two-tier` opt-in upgrades `AGENTS.md` to 2-Tier, Hermetic Skills, and the `No Agent Attribution Trailers` policy + contrast pair (removing obsolete `[BATCH: Bx]` / `Pre-Approved` / spec-anchor rules), strips active ceremony from `.agent/TASK.md`, adds `.harness/` ignore rules to `.gitignore`, provisions `.agent/hooks/README.md` when missing, and aligns `.env.example` / `.agent/NOTES.md` with `hydra-llm-router`. `--all-standards` enables both opt-ins together. Dry-run writes nothing; reapplying unchanged, complete contracts produces no diff. Both flags also run the default governance transformations; review their proposed changes too.
-
-Custom skill bytes, divergent or duplicate shared invariants, custom interface directives, ambiguous sections, and unreadable or symlinked interface paths require manual reconciliation. A failed interface preflight leaves that repository unchanged and reports the path or contract to review; resolve the diagnostic and rerun dry-run. The CLI exits `1` if any interface migration is blocked, while other repositories in the same scan may still be processed.
-
-CI runs the audit and migration self-tests on Ubuntu and macOS. The migration self-test includes the disposable fixtures in [test_interface_migration.py](.github/scripts/tests/test_interface_migration.py), covering preservation, conflicts, dry-run, repeat application, and interface audit compliance.
+Heavy swarm orchestration (`[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/`) is preserved separately in [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Under the Hermetic Skills contract, procedural skills live in `.agent/skills/` when needed by the project or are injected directly into the task prompt rather than searched across the host filesystem.
 
 ### Validation Commands
 
@@ -331,23 +276,6 @@ CI runs the audit and migration self-tests on Ubuntu and macOS. The migration se
 
 # Exercise drift detection against disposable local Git refs
 bash .github/scripts/test-branch-drift.sh
-
-# Validate micro-contract definitions and git worktree isolation guardrails
-.github/scripts/verify-microcontract.sh
-
-# Audit command security and blast-radius guardrails
-.github/scripts/audit-command-security.sh
-
-# Bootstrap worktree fast-link symlinks (.venv, node_modules) and run lifecycle hooks
-.github/scripts/bootstrap-worktree.sh --self-test
-
-# Validate LLM gateway contracts, network isolation, and virtual model routing
-.github/scripts/verify-llm-contract.sh self-test
-
-# Validate ecosystem auditing and migration with hermetic fixtures
-python3 .github/scripts/audit-ecosystem-standards.py --self-test
-python3 .github/scripts/apply-governance-standards.py --self-test
-python3 .github/scripts/audit-ecosystem-standards.py . --no-exclude --fail-under 90
 
 # Run end-to-end scaffolding tests across all starter branches
 .github/scripts/test-all-starters.sh
