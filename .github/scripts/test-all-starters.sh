@@ -96,6 +96,7 @@ test_greenfield() {
   local target_dir="$TMP_BASE/greenfield"
   local force_dir="$TMP_BASE/greenfield-force"
   local standalone_dir="$TMP_BASE/greenfield-standalone"
+  local ecosystem_dir="$TMP_BASE/greenfield-ecosystem"
   local init_script="$TMP_BASE/init-greenfield.sh"
 
   extract_branch_file greenfield init.sh "$init_script"
@@ -109,14 +110,19 @@ test_greenfield() {
 
   TEMPLATE_REPO_URL="$TEMPLATE_REPO_URL" "$init_script" -y "$target_dir"
   "$ASSERT_SCRIPT" greenfield "$target_dir"
-  log_success "Greenfield standard starter passed all assertions"
+  log_success "Greenfield default standalone starter passed all assertions"
 
-  log_info "Testing Greenfield starter in Standalone Mode (--standalone)..."
+  log_info "Testing backward-compatible --standalone flag..."
   TEMPLATE_REPO_URL="$TEMPLATE_REPO_URL" "$init_script" -y --standalone "$standalone_dir"
+  "$ASSERT_SCRIPT" greenfield "$standalone_dir"
+  log_success "Greenfield --standalone flag passed all assertions"
+
+  log_info "Testing Greenfield starter with --with-ecosystem..."
+  TEMPLATE_REPO_URL="$TEMPLATE_REPO_URL" "$init_script" -y --with-ecosystem "$ecosystem_dir"
   rm -f "$init_script"
 
-  "$ASSERT_SCRIPT" greenfield-standalone "$standalone_dir"
-  log_success "Greenfield standalone starter passed all assertions"
+  "$ASSERT_SCRIPT" greenfield-ecosystem "$ecosystem_dir"
+  log_success "Greenfield ecosystem starter passed all assertions"
 }
 
 test_brownfield() {

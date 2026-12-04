@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Assert scaffolding + core domain contracts on a generated starter.
-# Usage: assert-starter-contracts.sh <greenfield|greenfield-standalone|brownfield|brownfield-stealth|blackbox|infra|baremetal> <dir>
+# Usage: assert-starter-contracts.sh <greenfield|greenfield-ecosystem|brownfield|brownfield-stealth|blackbox|infra|baremetal> <dir>
 set -euo pipefail
 
 KIND="${1:-}"
 ROOT="${2:-}"
 
 if [ -z "$KIND" ] || [ -z "$ROOT" ] || [ ! -d "$ROOT" ]; then
-  echo "Usage: $0 <greenfield|greenfield-standalone|brownfield|brownfield-stealth|blackbox|infra|baremetal> <generated-dir>" >&2
+  echo "Usage: $0 <greenfield|greenfield-ecosystem|brownfield|brownfield-stealth|blackbox|infra|baremetal> <generated-dir>" >&2
   exit 2
 fi
 
@@ -103,6 +103,9 @@ assert_greenfield_base() {
   need_clean_smoke_test
   assert_product_readme
   need_file .env.example
+  if grep -qE '^(LLM_BASE_URL|LLM_MODEL_FAST|LLM_MODEL_DEEP)=' "$ROOT/.env.example"; then
+    fail "speculative LLM_* variables leaked into .env.example"
+  fi
   need_file .gitignore
   need_grep .gitignore '.env' -qF
   need_grep .gitignore '!.env.example' -qF
@@ -115,21 +118,22 @@ assert_greenfield_base() {
 
 assert_greenfield() {
   assert_greenfield_base
+  need_absent .agent/ECOSYSTEM.md
+  if grep -qF '.agent/ECOSYSTEM.md' "$ROOT/AGENTS.md"; then
+    fail ".agent/ECOSYSTEM.md reference found in AGENTS.md for default standalone mode"
+  fi
+}
+
+assert_greenfield_ecosystem() {
+  assert_greenfield_base
   need_file .agent/ECOSYSTEM.md
   need_grep AGENTS.md '.agent/ECOSYSTEM.md' -qF
   need_grep .agent/ECOSYSTEM.md 'Repository Topology Matrix' -qF
 }
 
-assert_greenfield_standalone() {
-  assert_greenfield_base
-  need_absent .agent/ECOSYSTEM.md
-  if grep -qF '.agent/ECOSYSTEM.md' "$ROOT/AGENTS.md"; then
-    fail ".agent/ECOSYSTEM.md reference found in AGENTS.md for standalone mode"
-  fi
-}
-
 assert_brownfield() {
   assert_core_governance
+  need_absent .agent/ECOSYSTEM.md
   need_file .agent/INVARIANTS.md
   need_grep .agent/INVARIANTS.md 'Chesterton' -qF
   need_grep .agent/TASK.md '### \[00\.1\] Project Discovery and Context Mapping' -qE
@@ -267,7 +271,7 @@ assert_baremetal() {
 
 case "$KIND" in
   greenfield) assert_greenfield ;;
-  greenfield-standalone) assert_greenfield_standalone ;;
+  greenfield-ecosystem) assert_greenfield_ecosystem ;;
   brownfield) assert_brownfield ;;
   brownfield-stealth) assert_brownfield_stealth ;;
   blackbox) assert_blackbox ;;
