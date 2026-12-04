@@ -6,7 +6,7 @@
 set -euo pipefail
 
 FORCE_YES=false
-STANDALONE=false
+WITH_ECOSYSTEM=false
 TARGET_DIR=""
 
 # Parse arguments
@@ -17,20 +17,26 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -s|--standalone)
-            STANDALONE=true
+            # Backward-compatible no-op: standalone is now the default
+            WITH_ECOSYSTEM=false
+            shift
+            ;;
+        --with-ecosystem)
+            WITH_ECOSYSTEM=true
             shift
             ;;
         -h|--help)
-            echo "Usage: init.sh [-y|--yes|-f|--force] [-s|--standalone] [PROJECT_NAME_OR_DIR]"
+            echo "Usage: init.sh [-y|--yes|-f|--force] [-s|--standalone] [--with-ecosystem] [PROJECT_NAME_OR_DIR]"
             echo ""
             echo "Options:"
             echo "  -y, --yes, -f, --force    Run non-interactively without confirmation prompts"
-            echo "  -s, --standalone          Scaffold as standalone repository (omits .agent/ECOSYSTEM.md)"
+            echo "  --with-ecosystem          Include multi-repo topology file (.agent/ECOSYSTEM.md)"
+            echo "  -s, --standalone          Omit .agent/ECOSYSTEM.md (default)"
             echo "  -h, --help                Show this help message"
             echo ""
             echo "Example:"
             echo "  curl -fsSL https://raw.githubusercontent.com/ye-sandbox/template-agent/greenfield/init.sh | bash -s -- my-project"
-            echo "  curl -fsSL https://raw.githubusercontent.com/ye-sandbox/template-agent/greenfield/init.sh | bash -s -- --standalone my-project"
+            echo "  curl -fsSL https://raw.githubusercontent.com/ye-sandbox/template-agent/greenfield/init.sh | bash -s -- --with-ecosystem my-project"
             exit 0
             ;;
         *)
@@ -102,12 +108,11 @@ rm -f "$TARGET_DIR/init.sh"
 cd "$TARGET_DIR"
 rm -rf .git
 
-# Handle standalone mode
-if [ "$STANDALONE" = true ]; then
-    echo "ℹ️  Standalone mode: removing multi-repo ecosystem topology (.agent/ECOSYSTEM.md)..."
+# Standalone is default unless --with-ecosystem is requested
+if [ "$WITH_ECOSYSTEM" != true ]; then
     rm -f .agent/ECOSYSTEM.md
     if [ -f AGENTS.md ]; then
-        sed -e 's/, `\.agent\/ECOSYSTEM\.md`//g' -e 's/ or `\.agent\/ECOSYSTEM\.md`//g' AGENTS.md | grep -v '\.agent/ECOSYSTEM\.md.*MUST load' > AGENTS.md.tmp
+        grep -v '\.agent/ECOSYSTEM\.md' AGENTS.md > AGENTS.md.tmp
         mv AGENTS.md.tmp AGENTS.md
     fi
 fi
@@ -132,7 +137,6 @@ EOF
 
 git init -b main >/dev/null 2>&1
 
-# Configure fallback author if not set globally
 GIT_AUTHOR_NAME="$(git config user.name 2>/dev/null || echo "Developer")"
 GIT_AUTHOR_EMAIL="$(git config user.email 2>/dev/null || echo "dev@local")"
 

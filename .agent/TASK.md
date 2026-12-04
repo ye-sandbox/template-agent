@@ -9,14 +9,14 @@
 
 ### [00.1] Project Bootstrap & Stack Setup
 
-Select and configure project stack, package manager, canonical test harness (e.g., npm test, pytest, cargo test, go test), linters, formatters, and populate validation commands and guidelines in `AGENTS.md`.
+Select and configure project stack, package manager, canonical test harness (e.g., `npm test`, `pytest`, `cargo test`, `go test`), linters, formatters, and populate validation commands in `AGENTS.md`.
 
 - [ ] Language runtime, package manager, and build tooling initialized.
 - [ ] Canonical test runner configured and smoke test passes.
 - [ ] Linter, formatter, and strict typing configured.
 - [ ] Validation commands documented in `AGENTS.md`.
 - [ ] `.env.example` and `.gitignore` updated with project-specific dependencies.
-- [ ] `README.md` conforms to the repository's maturity stage (`pre-mvp` minimal stub, `mvp` lean operational guide, or `public` landing README; zero template residue or heading emojis — see `readme-standard` skill).
+- [ ] `README.md` matches the project's current maturity stage.
 
 ---
 
@@ -30,17 +30,11 @@ Select and configure project stack, package manager, canonical test harness (e.g
 
 ## Backlog (Upcoming, in priority order)
 
-- [ ] **[01.1]** [First foundation epic or domain core] — `[system]`
-- [ ] **[01.2]** [Subsequent foundation feature] — `[system]`
+- [ ] **[01.1]** [First foundation epic or domain core]
+- [ ] **[01.2]** [Subsequent foundation feature]
 
 ---
 
 ## Release / Cycle Wrap-up (Not the next task)
 
 Release/tag only with explicit human request. When triggered, the ID is `[99.1]`. Do not number feature, hygiene, or CI tasks as `99.x`. Do not calculate next task ID from this section.
-
----
-
-## Future Backlog / Ideas (Unprioritized)
-
-*(empty)*
