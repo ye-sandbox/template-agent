@@ -10,13 +10,15 @@
 
 ## Active Task
 
-### [11.1] Align Starter Templates and Tooling with `hydra-llm-router` Canonical Contracts
+### [12.1] YAGNI Pruning & Starter Baseline Simplification
 
-Remove residual `Hydra AI` / `hydra-ai-gateway` / `hydra.homelab.yegear.dev` / `free-fast` / `free-deep` references across `main` and all 5 starter branches, aligning with `hydra-llm-router` and operator-configured alias discovery (`/v1/models` or `/v1/hydra/models`). Atomic per-branch commits; no cross-branch merges.
+Execute the staged YAGNI pruning plan documented in `docs/yagni-analysis.md` across `main` and all 5 starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) after plan approval. Atomic per-branch commits; no cross-branch merges.
 
-- [ ] `main`: align `.env.example`, `.agent/NOTES.md`, `docs/llm-gateway.md`, `.github/scripts/verify-llm-contract.sh`, `CHANGELOG.md`
-- [ ] `greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`: align `.env.example` and `.agent/NOTES.md`
-- [ ] Validate: `./.github/scripts/verify-llm-contract.sh self-test && ./.github/scripts/check-branch-drift.sh && ./.github/scripts/test-all-starters.sh && git diff --check`
+- [ ] Phase 1 (`main`): Decouple `check-branch-drift.sh`, `test-branch-drift.sh`, and `assert-starter-contracts.sh` from speculative contracts (`LLM_*`, Tier 2 `NOTES.md` tables, `interface-testing`, `hooks/`, `knowledge/000-*`, stale `APPROVED` check).
+- [ ] Phase 2 (`main`): Prune retired Tier 2 / Hydra / overbuilt hub scripts and docs (`verify-microcontract.sh`, `microcontract_parser.py`, `bootstrap-worktree.sh`, `test-e2e-orchestration.sh`, `verify-llm-contract.sh`, `audit-command-security.sh`, `docs/{subagent-topology,worktree-isolation,agent-sandbox,llm-gateway}.md`, and CI governance migrator/auditor wiring) and update `.github/workflows/ci.yml`.
+- [ ] Phase 3 (`main`): Slim down `AGENTS.md`, `.agent/NOTES.md`, `.gitignore`, and reset `.env.example` to a clean empty template; remove speculative `.agent/skills/interface-testing/`, `.agent/hooks/`, and `.agent/knowledge/{000-schema,k-000-template}.md`.
+- [ ] Phase 4 (starters): Propagate the lean baseline (`AGENTS.md`, `.agent/NOTES.md`, clean `.env.example`, minimal `.gitignore`, opt-in `ECOSYSTEM.md`, domain-only skills/invariants) across `greenfield`, `brownfield`, `blackbox`, `infra`, and `baremetal`, keeping `init.sh` and `install.sh` file lists aligned.
+- [ ] Phase 5 (`main`): Run `./.github/scripts/check-branch-drift.sh && ./.github/scripts/test-all-starters.sh && git diff --check`, synchronize `README.md`, `README.pt-br.md`, `CHANGELOG.md`, and append ADR to `docs/adr/decisions.md`.
 
 ---
 
@@ -84,8 +86,7 @@ Remove residual `Hydra AI` / `hydra-ai-gateway` / `hydra.homelab.yegear.dev` / `
 
 ## Backlog (Upcoming, in priority order)
 
-> Epic 10: Orchestration Hardening (e2e safety net, Python parser, wave dependency/shared-file rules, integration protocol, cache observability).
-> `[10.1]` approved 2026-11-16; all Epic 10 tasks complete. No remaining backlog.
+- `[11.1]` Align Starter Templates and Tooling with `hydra-llm-router` Canonical Contracts *(deferred — superseded pending `[12.1]` YAGNI scope cut; see `docs/yagni-analysis.md`)*
 
 
 ---
@@ -98,7 +99,7 @@ Release/tag only with explicit human request. When triggered, the ID is `[99.1]`
 
 ## Future Backlog / Ideas (Unprioritized)
 
-- Retire `verify-microcontract.sh`, `bootstrap-worktree.sh`, and the swarm topology docs from `main` once `dev-harness` fully covers Tier 2.
+*(empty — Tier 2 script retirement promoted into `[12.1]`)*
 
 ---
 
