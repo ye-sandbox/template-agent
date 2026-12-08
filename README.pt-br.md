@@ -45,9 +45,6 @@ flowchart TD
     ├── TASK.md                      # Roadmap e tarefa ativa do agente
     ├── NOTES.md                     # Invariantes, peculiaridades e gotchas do sistema-alvo
     ├── ARCHIVE.md                   # Histórico de tarefas concluídas
-    ├── knowledge/                   # Cards modulares de gotchas e armadilhas de runtime
-    │   ├── 000-schema.md            # Especificação do schema de knowledge cards
-    │   └── k-000-template.md        # Template para novos knowledge cards
     └── skills/
         └── reverse-engineering/
             └── SKILL.md             # Protocolo passo a passo de engenharia reversa

@@ -45,9 +45,6 @@ flowchart TD
     ├── TASK.md                      # Roadmap and active agent task
     ├── NOTES.md                     # Target system invariants, quirks, and gotchas
     ├── ARCHIVE.md                   # Completed task history preserving lean context
-    ├── knowledge/                   # Modular runtime gotchas and platform cards
-    │   ├── 000-schema.md            # Knowledge card specification
-    │   └── k-000-template.md        # Template for runtime cards
     └── skills/
         └── reverse-engineering/
             └── SKILL.md             # Step-by-step reverse engineering protocol

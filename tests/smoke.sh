@@ -14,7 +14,6 @@ REQUIRED_FILES=(
   ".agent/TASK.md"
   ".agent/NOTES.md"
   ".agent/ARCHIVE.md"
-  ".agent/knowledge/k-001-soft-200-session-expiry-detection.md"
   ".agent/skills/reverse-engineering/SKILL.md"
   "docs/adr/decisions.md"
   ".env.example"
