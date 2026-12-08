@@ -10,14 +10,7 @@
 
 ## Active Task
 
-### [13.1] YAGNI Wave 2: Prune Speculative Docs, Pre-Seeded Knowledge Cards, and Slim Starter ADR Stubs
-
-- [x] Remove `.maestri/roles/` from `main` (external orchestration repo scope).
-- [x] Relax `assert-starter-contracts.sh` for `infra/docs/` removal while preserving `docs/adr/decisions.md`, `.agent/ARCHIVE.md`, and `baremetal/benchmarks/`.
-- [x] Retire `[11.1]` (`hydra-llm-router`) from Backlog and declare Wave 2 in `docs/yagni-analysis.md`.
-- [ ] Simplify `docs/adr/decisions.md` across all 5 starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) to a minimal stub + best-practice guide.
-- [ ] Remove pre-seeded `.agent/knowledge/k-*.md` cards (`blackbox`, `infra`, `baremetal`) and speculative `infra/docs/` taxonomy files (`docs/README.md`, `architecture/`, `host/`, `incidents/`), cleaning dead links.
-- [ ] Sync hub docs (`README.md`, `README.pt-br.md`, `CHANGELOG.md`, `docs/adr/decisions.md`) and pass full CI suite (`check-branch-drift.sh`, `test-branch-drift.sh`, `test-all-starters.sh`).
+*(Idle — no active task. Awaiting next task from Backlog or human request.)*
 
 ---
 
@@ -81,6 +74,7 @@
 | `[11.3]` | Integrate host-agnostic `doop-canvas` visual alignment skill into `greenfield`, `brownfield`, and `main` | `bbd20c1` (greenfield), `e6c1bbc` (brownfield) | 2026-11-28 |
 | `[11.4]` | Add Before/After comparison workflow to `doop-canvas` skill | `7bcb7c3` (greenfield), `1c1e4bd` (brownfield) | 2026-11-28 |
 | `[12.1]` | YAGNI pruning & starter baseline simplification | `f209ed3`, `a0b2e09`, `2ea48e8`, `aa2111b`, `09cfb17` (main), `f9be7c4` (greenfield), `87c70b0` (brownfield), `002732c` (blackbox), `e03946a` (infra), `8855814` (baremetal) | 2026-12-03 |
+| `[13.1]` | YAGNI Wave 2: prune speculative docs, pre-seeded knowledge cards, and slim starter ADR stubs | `668285a`, `a1e6b1d`, `55e8083`, `edf5db9` (main), `13fb336` (greenfield), `8defd05` (brownfield), `5151aa6` (blackbox), `8c2e745` (infra), `4325f2a` (baremetal) | 2026-12-08 |
 
 ---
 
