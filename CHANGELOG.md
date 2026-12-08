@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Retired Tier 2/swarm hub scripts, tests, and long-form specs from `main` (`verify-microcontract.sh`, `microcontract_parser.py`, `bootstrap-worktree.sh`, `test-e2e-orchestration.sh`, `test_microcontract_rules.py`, `verify-llm-contract.sh`, `audit-command-security.sh`, `apply-governance-standards.py`, `audit-ecosystem-standards.py`, `test_interface_migration.py`, `docs/{subagent-topology,worktree-isolation,agent-sandbox,llm-gateway}.md`). The full swarm workflow remains preserved in `ye-sandbox/template-agent-swarm`.
 - Removed speculative `LLM_*`, multi-agent/sandbox/quota tables from `.agent/NOTES.md`, `.agent/skills/interface-testing/`, `.agent/hooks/`, `.agent/knowledge/{000-schema,k-000-template}.md`, and bundled `doop-canvas` skill from default starters (`greenfield`, `brownfield`).
 - Removed mandatory `[BATCH: Bx]`, `[PARALLEL: Wx]`, `Status` state machine, `Type:` / `Read:` / `Paths:` per-subtask ceremony, and `.agent/scratch/specs/<XX-YY>.md` anchors.
+- Removed `.maestri/roles/` from `main` (external orchestration repo scope) and retired `[11.1]` (`hydra-llm-router`) from the hub backlog.
+- Removed speculative `infra/docs/` taxonomy files (`docs/README.md`, `docs/architecture/000-template.md`, `docs/host/README.md`, `docs/incidents/000-template.md`, `docs/incidents/README.md`) and pre-seeded `.agent/knowledge/k-*.md` cards from `blackbox`, `infra`, and `baremetal`.
 
 ### Added
 
@@ -19,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Simplified `AGENTS.md`, `.agent/NOTES.md`, `.agent/TASK.md`, and `.gitignore` across `main` and all five starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) to a lean YAGNI baseline while preserving domain-specific assets (`ENDPOINTS.md`, `SERVICES.md` + `compose.yaml.example` + `infra/docs/`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/`).
+- Simplified `AGENTS.md`, `.agent/NOTES.md`, `.agent/TASK.md`, and `.gitignore` across `main` and all five starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) to a lean YAGNI baseline while preserving domain-specific assets (`ENDPOINTS.md`, `SERVICES.md` + `compose.yaml.example`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/`).
+- Simplified `docs/adr/decisions.md` across all five starter branches to a minimal stub with a best-practice guide and table header.
 - Reset `.env.example` to a clean empty template across all six branches.
 - Made `.agent/ECOSYSTEM.md` opt-in via `--with-ecosystem` in `greenfield/init.sh` (keeping `--standalone` as a backward-compatible alias) and `brownfield/install.sh`.
 - Simplified `.github/scripts/check-branch-drift.sh`, `.github/scripts/test-branch-drift.sh`, `.github/scripts/assert-starter-contracts.sh`, and `.github/workflows/ci.yml` to enforce core invariants and real domain contracts.

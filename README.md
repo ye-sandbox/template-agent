@@ -264,7 +264,7 @@ git checkout baremetal && git merge upstream/baremetal
 
 ### Lean Baseline & Hermetic Skills
 
-Each starter ships only the core governance files (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, clean `.env.example`, `.gitignore`) plus artifacts specific to its domain (`ENDPOINTS.md` on `blackbox`, `SERVICES.md` + `compose.yaml.example` + `docs/` on `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` on `baremetal`). Multi-repo topology (`.agent/ECOSYSTEM.md`) is opt-in via `--with-ecosystem` on `greenfield` and `brownfield`.
+Each starter ships only the core governance files (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, clean `.env.example`, `.gitignore`) plus artifacts specific to its domain (`ENDPOINTS.md` on `blackbox`, `SERVICES.md` + `compose.yaml.example` on `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` on `baremetal`). Multi-repo topology (`.agent/ECOSYSTEM.md`) is opt-in via `--with-ecosystem` on `greenfield` and `brownfield`.
 
 Heavy swarm orchestration (`[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/`) is preserved separately in [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Under the Hermetic Skills contract, procedural skills live in `.agent/skills/` when needed by the project or are injected directly into the task prompt rather than searched across the host filesystem.
 

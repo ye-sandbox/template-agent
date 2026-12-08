@@ -264,7 +264,7 @@ git checkout baremetal && git merge upstream/baremetal
 
 ### Baseline Enxuta e Skills Herméticas
 
-Cada starter entrega apenas a governança essencial (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, `.env.example` limpo, `.gitignore`) somada aos artefatos específicos de seu domínio (`ENDPOINTS.md` na `blackbox`, `SERVICES.md` + `compose.yaml.example` + `docs/` na `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` na `baremetal`). A topologia multi-repo (`.agent/ECOSYSTEM.md`) é opt-in via `--with-ecosystem` em `greenfield` e `brownfield`.
+Cada starter entrega apenas a governança essencial (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, `.env.example` limpo, `.gitignore`) somada aos artefatos específicos de seu domínio (`ENDPOINTS.md` na `blackbox`, `SERVICES.md` + `compose.yaml.example` na `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` na `baremetal`). A topologia multi-repo (`.agent/ECOSYSTEM.md`) é opt-in via `--with-ecosystem` em `greenfield` e `brownfield`.
 
 O fluxo pesado de swarm (`[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/`) segue preservado separadamente em [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Pelo contrato de Skills Herméticas, skills procedurais ficam em `.agent/skills/` apenas quando o projeto precisa delas ou são injetadas diretamente no prompt da tarefa, sem varreduras no filesystem do host.
 
