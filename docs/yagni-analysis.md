@@ -87,3 +87,14 @@ To keep CI green at every step and prevent `check-branch-drift.sh` from blocking
 5. **Phase 5 — End-to-End Verification & Documentation Sync:**
    - Run full simplified CI suite (`check-branch-drift.sh`, `test-branch-drift.sh`, `test-all-starters.sh`, `git diff --check`).
    - Update `README.md`, `README.pt-br.md`, `CHANGELOG.md`, and append the YAGNI simplification ADR to `docs/adr/decisions.md`.
+
+---
+
+## 4. Wave 2 Pruning Scope (`[13.1]` — 2026-12-08)
+
+Follow-up audit targeting remaining speculative scaffolding while explicitly preserving starter `AGENTS.md` baselines, `.agent/ARCHIVE.md`, and `baremetal/benchmarks/`:
+
+- **`main`:** Remove `.maestri/roles/` (9 files, ~45.7 KB — external orchestration repo scope), retire `[11.1]` (`hydra-llm-router`) from `.agent/TASK.md`, and drop speculative `infra/docs/*` checks from `.github/scripts/assert-starter-contracts.sh`.
+- **All 5 starters (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`):** Replace the 1.3 KB YAML-frontmatter `docs/adr/decisions.md` template with a minimal stub and concise best-practice guide (~0.5 KB), preserving the single-diary rule (never `.agent/adr/`).
+- **`infra`:** Remove the 5 speculative `docs/` files (`docs/README.md`, `docs/architecture/000-template.md`, `docs/host/README.md`, `docs/incidents/000-template.md`, `docs/incidents/README.md` — ~14.5 KB) and pre-seeded `.agent/knowledge/k-001-*.md` / `k-002-*.md` (~10.2 KB), keeping inline rules for UID bind-mounts and probe log suppression in `AGENTS.md`, `SERVICES.md`, `compose.yaml.example`, and `compose-service/SKILL.md`.
+- **`blackbox` & `baremetal`:** Remove pre-seeded `.agent/knowledge/k-*.md` cards (~5.5 KB on `blackbox`; ~5.8 KB on `baremetal`) while retaining `baremetal/benchmarks/`, `.agent/ARCHIVE.md`, and starter `AGENTS.md` files.

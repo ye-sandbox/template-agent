@@ -10,7 +10,14 @@
 
 ## Active Task
 
-*(None — `[12.1]` complete; review `[11.1]` in Backlog to close or drop.)*
+### [13.1] YAGNI Wave 2: Prune Speculative Docs, Pre-Seeded Knowledge Cards, and Slim Starter ADR Stubs
+
+- [x] Remove `.maestri/roles/` from `main` (external orchestration repo scope).
+- [x] Relax `assert-starter-contracts.sh` for `infra/docs/` removal while preserving `docs/adr/decisions.md`, `.agent/ARCHIVE.md`, and `baremetal/benchmarks/`.
+- [x] Retire `[11.1]` (`hydra-llm-router`) from Backlog and declare Wave 2 in `docs/yagni-analysis.md`.
+- [ ] Simplify `docs/adr/decisions.md` across all 5 starter branches (`greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`) to a minimal stub + best-practice guide.
+- [ ] Remove pre-seeded `.agent/knowledge/k-*.md` cards (`blackbox`, `infra`, `baremetal`) and speculative `infra/docs/` taxonomy files (`docs/README.md`, `architecture/`, `host/`, `incidents/`), cleaning dead links.
+- [ ] Sync hub docs (`README.md`, `README.pt-br.md`, `CHANGELOG.md`, `docs/adr/decisions.md`) and pass full CI suite (`check-branch-drift.sh`, `test-branch-drift.sh`, `test-all-starters.sh`).
 
 ---
 
@@ -79,7 +86,7 @@
 
 ## Backlog (Upcoming, in priority order)
 
-- `[11.1]` Align Starter Templates and Tooling with `hydra-llm-router` Canonical Contracts *(deferred — superseded pending `[12.1]` YAGNI scope cut; see `docs/yagni-analysis.md`)*
+*(Empty — `[11.1]` retired following `[12.1]`/`[13.1]` YAGNI scope cut.)*
 
 
 ---
