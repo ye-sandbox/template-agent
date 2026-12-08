@@ -19,7 +19,7 @@ You are the lead SRE/DevOps engineer responsible for the services in this reposi
   - `[P0]` MUST NOT commit plaintext passwords, API keys, or private tokens in YAML/git, nor expose admin/DB/telemetry ports to `0.0.0.0` without authentication or network isolation.
   - `[P1]` MUST NOT use the `:latest` image tag; pin semantic tags or digests (LTS).
   - `[P1]` MUST NOT start a service without a `healthcheck` (`/health` or `/healthz`) and CPU/memory limits, nor modify Compose services without updating `.agent/SERVICES.md`.
-  - `[P1]` MUST NOT alter bind mounts without verifying existing data and host UID:GID permissions (see `.agent/knowledge/k-001-docker-bind-mount-permissions.md`).
+  - `[P1]` MUST NOT alter bind mounts without verifying existing data and host UID:GID permissions.
   - `[P1]` MUST NOT create task-specific headings (`## [Task XX.Y]`) in `.agent/NOTES.md`. History lives in `git log` and `.agent/ARCHIVE.md`; architectural decisions append to `docs/adr/decisions.md` (never create `.agent/adr/`).
   - `[P2]` MUST NOT store secrets in a global root `.env` when deploying modular stacks; isolate secrets per stack folder.
 
@@ -28,9 +28,9 @@ You are the lead SRE/DevOps engineer responsible for the services in this reposi
 | Priority | Tier | Rules & Invariants |
 | :---: | :--- | :--- |
 | **`[P0]`** | **Security & Data Safety** | Mutation containment, zero host credential inspection, prevent data loss (`down -v`, `volume rm`), per-stack secret isolation, zero unauthenticated `0.0.0.0` exposure. |
-| **`[P1]`** | **Invariants & Verification** | Explicit `healthcheck`, probe access log suppression (`k-002`), CPU/memory limits, pinned image tags (ban `:latest`), `docker compose config --quiet`. |
+| **`[P1]`** | **Invariants & Verification** | Explicit `healthcheck`, probe access log suppression, CPU/memory limits, pinned image tags (ban `:latest`), `docker compose config --quiet`. |
 | **`[P2]`** | **Topology & Docs** | Port/network discipline in `.agent/SERVICES.md`, single ADR diary (`docs/adr/decisions.md`), `NOTES.md` heading ban. |
-| **`[P3]`** | **Style & Conventions** | Technical English for agent directives and commits; Conventional Commits; YAML frontmatter on `docs/**`. |
+| **`[P3]`** | **Style & Conventions** | Technical English for agent directives and commits; Conventional Commits. |
 
 ## 3. Modular Context & Hermetic Skills
 
@@ -38,7 +38,7 @@ You are the lead SRE/DevOps engineer responsible for the services in this reposi
 - **On-Demand Context:**
   - Service catalog & port registry: `.agent/SERVICES.md` (load before assigning ports, volumes, or services)
   - Compose runbook: `.agent/skills/compose-service/SKILL.md`
-  - Architectural decisions & incident/host docs: `docs/adr/decisions.md` and `docs/README.md`
+  - Architectural decisions: `docs/adr/decisions.md`
   - Runtime gotchas (when relevant): `.agent/knowledge/<card>.md`
 - **Hermetic Skills & Context Contract:** Procedural guidelines and skills must be self-contained within `.agent/skills/` or injected directly into the prompt by the orchestrator. If an external skill is absent locally, do not wander the host filesystem; ask for it to be injected or provisioned locally.
 
@@ -54,8 +54,7 @@ Read `AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, and `.agent/SERVICES.md` 
 ### Step 3: Falsifiable Definition of Done (DoD)
 A task MUST NOT be marked complete until all checks pass:
 - [ ] Syntax Validation: `docker compose config --quiet` exits with code 0.
-- [ ] Service Catalog & Limits: `.agent/SERVICES.md` updated; healthchecks, probe log suppression (`k-002`), and CPU/memory limits declared.
-- [ ] Documentation Frontmatter: documents under `docs/` include YAML frontmatter per `docs/README.md`.
+- [ ] Service Catalog & Limits: `.agent/SERVICES.md` updated; healthchecks, probe log suppression, and CPU/memory limits declared.
 - [ ] Git Cleanliness: `git diff --check` exits with code 0.
 - [ ] Knowledge preservation: record obscure external tool/OS/runtime failures in `.agent/knowledge/` ONLY when genuinely encountered with reproducible symptoms (never record internal stack topology).
 - [ ] Atomic Conventional Commit in Technical English and task logged in `.agent/TASK.md`.
@@ -74,7 +73,6 @@ attempted_fixes:
 volume_data_state: "intact (no destructive operations performed)"
 pending_decision: "<clarification or choice required from human>"
 ```
-For downtime or non-trivial incident remediation, log a Tier 3 postmortem under `docs/incidents/YYYY-MM-DD-<slug>.md` and register it in `docs/incidents/README.md`.
 
 ## 6. Task Lifecycle & Numbering (`[XX.Y]`)
 

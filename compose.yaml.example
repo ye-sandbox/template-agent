@@ -20,7 +20,7 @@ services:
     networks:
       - monitoring_internal
     # INVARIANT: Probe /health on loopback; endpoint responds with minimal status payload
-    # INVARIANT: Access logs for successful (2xx) probes must be suppressed at proxy/app layer (see k-002)
+    # INVARIANT: Access logs for successful (2xx) probes must be suppressed at proxy/app layer
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9428/health || exit 1"]
       interval: 15s

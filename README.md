@@ -41,17 +41,12 @@ flowchart TD
 ├── compose.yaml.example         # Canonical Compose specification with healthchecks and limits
 ├── .env.example                 # Environment variable and port mapping contracts
 ├── .gitignore                   # Guards against committing volumes, data, and secret files
-├── docs/
-│   ├── README.md                # Infrastructure architecture runbooks index
-│   └── adr/decisions.md         # Consolidated Architectural Decision Records
+├── docs/adr/decisions.md        # Consolidated Architectural Decision Records
 └── .agent/
     ├── SERVICES.md              # Living topology: Ports, Volumes, Networks, Healthchecks
     ├── TASK.md                  # Active task and service evolution roadmap
     ├── NOTES.md                 # Infrastructure architectural decisions and gotchas
     ├── ARCHIVE.md               # Completed task history preserving lean context
-    ├── knowledge/               # Modular runtime gotchas and platform cards
-    │   ├── 000-schema.md        # Knowledge card specification
-    │   └── k-000-template.md    # Template for runtime cards
     └── skills/
         └── compose-service/     # Standard procedure for provisioning services
             └── SKILL.md         # Step-by-step Compose service playbook

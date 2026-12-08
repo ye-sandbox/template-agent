@@ -14,7 +14,7 @@ description: Standard operating procedure for adding or updating services in Doc
 1. **Prior Topology Review:** The agent MUST read [.agent/SERVICES.md](../../SERVICES.md) before modifying configuration.
 2. **Pinned Images:** Tag `:latest` is forbidden. Always use stable semantic tags (e.g. `v1.2.3`, `1.23-alpine`) or SHA digests.
 3. **Mandatory Healthcheck & Endpoint Convention:** Every container MUST define an explicit `healthcheck` block. HTTP-based services MUST expose dedicated `/health` or `/healthz` endpoints.
-4. **Probe Log Discarding:** Web servers, reverse proxies, and applications MUST discard or suppress access logs for successful (2xx) `/health` and `/healthz` probes to prevent disk churn and VictoriaLogs telemetry pollution (see [.agent/knowledge/k-002-healthcheck-logging-contract.md](../../knowledge/k-002-healthcheck-logging-contract.md)).
+4. **Probe Log Discarding:** Web servers, reverse proxies, and applications MUST discard or suppress access logs for successful (2xx) `/health` and `/healthz` probes to prevent disk churn and telemetry pollution.
 5. **Resource Limits:** Every container must define CPU and memory limits (`cpus` and `memory`).
 6. **Zero Plaintext Secrets:** Passwords and tokens must be injected via environment variables (`${VAR_NAME}`).
 

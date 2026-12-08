@@ -41,17 +41,12 @@ flowchart TD
 ├── compose.yaml.example         # Especificação canônica do Compose com healthchecks e limites
 ├── .env.example                 # Contrato de variáveis de ambiente e portas expostas
 ├── .gitignore                   # Proteção contra commit de volumes, dados e segredos
-├── docs/
-│   ├── README.md                # Índice de runbooks operacionais de infraestrutura
-│   └── adr/decisions.md         # Registros consolidados de Decisões de Arquitetura
+├── docs/adr/decisions.md        # Registros consolidados de Decisões de Arquitetura
 └── .agent/
     ├── SERVICES.md              # Topologia viva: Portas, Volumes, Redes e Healthchecks
     ├── TASK.md                  # Tarefa ativa e roadmap de evolução dos serviços
     ├── NOTES.md                 # Decisões de arquitetura e gotchas técnicos
     ├── ARCHIVE.md               # Histórico de tarefas concluídas
-    ├── knowledge/               # Cards modulares de gotchas e armadilhas de runtime
-    │   ├── 000-schema.md        # Especificação do schema de knowledge cards
-    │   └── k-000-template.md    # Template para novos knowledge cards
     └── skills/
         └── compose-service/     # Procedimento padronizado para provisionamento
             └── SKILL.md         # Playbook passo a passo de serviços Compose
