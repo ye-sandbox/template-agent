@@ -57,9 +57,6 @@ flowchart TD
     ├── TASK.md                  # Active tuning task and operational roadmap
     ├── NOTES.md                 # System architecture decisions and runtime gotchas
     ├── ARCHIVE.md               # Completed tuning history preserving lean context
-    ├── knowledge/               # Modular runtime gotchas and platform cards
-    │   ├── 000-schema.md        # Knowledge card specification
-    │   └── k-000-template.md    # Template for runtime cards
     └── skills/
         └── baremetal-tuning/    # Standard operating procedure for authoring tunings
             └── SKILL.md         # Step-by-step baremetal tuning playbook

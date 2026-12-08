@@ -57,9 +57,6 @@ flowchart TD
     ├── TASK.md                  # Tarefa ativa e roadmap de manutenção do host
     ├── NOTES.md                 # Decisões de arquitetura e gotchas de runtime
     ├── ARCHIVE.md               # Histórico de tarefas concluídas
-    ├── knowledge/               # Cards modulares de gotchas e armadilhas de runtime
-    │   ├── 000-schema.md        # Especificação do schema de knowledge cards
-    │   └── k-000-template.md    # Template para novos knowledge cards
     └── skills/
         └── baremetal-tuning/    # Procedimento padronizado para tunings de sistema
             └── SKILL.md         # Playbook passo a passo de baremetal tuning
