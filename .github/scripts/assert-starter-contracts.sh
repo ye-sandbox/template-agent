@@ -191,8 +191,10 @@ assert_harvester() {
   need_file .agent/TOOLS.md
   need_file .agent/skills/agentic-scraping/SKILL.md
   need_file .agent/prompts/orchestrator.md
+  need_file .agent/prompts/scouter.md
   need_file .agent/prompts/worker-browser.md
   need_file .agent/prompts/worker-http.md
+  need_file scripts/harvester_mcp.py
   need_file schemas/output.schema.json
   need_grep .agent/TASK.md '### \[00\.1\] Define Scraping Scope, Output Schema, and Tool Readiness' -qE
   need_absent package.json
@@ -220,6 +222,8 @@ assert_harvester() {
   need_grep .gitignore '*.har' -qF
   need_grep .gitignore 'cookies.txt' -qF
   need_grep .agent/SCOPE.md 'max_waves' -qF
+  need_grep .agent/SCOPE.md 'scout_target_queue_size' -qF
+  need_grep .agent/prompts/worker-browser.md 'queue_claim' -qF
   need_grep .agent/prompts/worker-browser.md 'close' -qF
 }
 
