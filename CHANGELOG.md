@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Isolated `harvester` starter branch (`[14.1]`–`[14.2]`) for harness-agnostic multi-agent web scraping, featuring Scouter/Harvester role separation (`.agent/prompts/{orchestrator,scouter,worker-browser,worker-http}.md`), zero-dependency Python stdlib + SQLite WAL MCP queue server (`scripts/harvester_mcp.py`), `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/skills/agentic-scraping/SKILL.md`, `schemas/output.schema.json`, `init.sh`, and zero-dependency `tests/smoke.sh` with E2E MCP checks.
+- Isolated `harvester` starter branch (`[14.1]`–`[14.3]`) for harness-agnostic multi-agent web scraping, featuring three-phase role separation (`.agent/prompts/{orchestrator,scouter,worker-browser,worker-http,curator}.md`), zero-dependency Python stdlib + SQLite WAL MCP queue & telemetry server (`scripts/harvester_mcp.py` with wave/query/latency metrics, `queue_update_tier`, `results_page`, and `jsonl`/`json`/`csv`/`markdown`/`metrics` exports), `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/skills/agentic-scraping/SKILL.md`, `schemas/output.schema.json`, `init.sh`, and zero-dependency `tests/smoke.sh` with E2E MCP checks.
 - Formal YAGNI audit and pruning blueprint in [`docs/yagni-analysis.md`](docs/yagni-analysis.md).
 
 ### Changed

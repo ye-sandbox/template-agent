@@ -45,7 +45,7 @@ flowchart TD
 | **`greenfield`** | Clean projects built from scratch | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Clean git root, ADR decision diary, opt-in `--with-ecosystem`. |
 | **`brownfield`** | Existing and legacy codebases | `.agent/INVARIANTS.md`, `install.sh` | Non-destructive injection, Chesterton's fences, Task 00 Discovery, opt-in `--with-ecosystem`. |
 | **`blackbox`** | Reverse engineering and closed APIs | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Route discovery catalog, replay fixtures, defensive rate limits. |
-| **`harvester`** | Multi-agent web harvesting | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `scripts/harvester_mcp.py`, `schemas/output.schema.json`, `init.sh` | Scouters + Harvesters coordinated via zero-dependency SQLite MCP queue, hard budget caps, grounded outputs. |
+| **`harvester`** | Multi-agent web harvesting | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `scripts/harvester_mcp.py`, `schemas/output.schema.json`, `init.sh` | Scouters + Harvesters + Curator coordinated via SQLite MCP queue & telemetry, hard budget caps, CSV/metrics exports. |
 | **`infra`** | Docker Compose, services, and Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Service topology, strict healthchecks, memory boundaries. |
 | **`baremetal`** | Workstation and host OS tuning | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Rollback-first scripts, system inventory, kernel parameter safety. |
 | **`main`** | Hub governance and starter matrix | `AGENTS.md`, `.agent/TASK.md`, `.github/workflows/ci.yml` | Central documentation, drift audits, and ecosystem roadmap. |
