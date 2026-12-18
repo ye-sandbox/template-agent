@@ -194,8 +194,10 @@ assert_harvester() {
   need_file .agent/prompts/scouter.md
   need_file .agent/prompts/worker-browser.md
   need_file .agent/prompts/worker-http.md
+  need_file .agent/prompts/curator.md
   need_file scripts/harvester_mcp.py
   need_file schemas/output.schema.json
+  need_grep .agent/SCOPE.md 'curator_volume_threshold' -qF
   need_grep .agent/TASK.md '### \[00\.1\] Define Scraping Scope, Output Schema, and Tool Readiness' -qE
   need_absent package.json
   need_absent tests/smoke.test.js
