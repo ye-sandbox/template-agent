@@ -45,7 +45,7 @@ flowchart TD
 | **`greenfield`** | Projetos novos construídos do zero | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Raiz Git limpa, diário de decisões ADR, `--with-ecosystem` opt-in. |
 | **`brownfield`** | Bases de código existentes e legados | `.agent/INVARIANTS.md`, `install.sh` | Injeção não destrutiva, cercas de Chesterton, Task 00 Discovery, `--with-ecosystem` opt-in. |
 | **`blackbox`** | Engenharia reversa e APIs fechadas | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Catálogo de rotas descobertas, fixtures de replay, rate limits defensivos. |
-| **`harvester`** | Coleta web multi-agente | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `schemas/output.schema.json`, `init.sh` | Orquestrador agnóstico + workers leves (`agent-browser`/HTTP), limites de exaustão, saída JSONL com evidência. |
+| **`harvester`** | Coleta web multi-agente | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `scripts/harvester_mcp.py`, `schemas/output.schema.json`, `init.sh` | Scouters + Harvesters coordenados via servidor MCP SQLite zero-dependência, limites de exaustão, saída com evidência. |
 | **`infra`** | Docker Compose, serviços e Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Topologia de serviços, healthchecks estritos, limites de memória. |
 | **`baremetal`** | Otimização de workstation e SO | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Scripts rollback-first, inventário de sistema, proteção de kernel. |
 | **`main`** | Governança do hub e matriz geral | `AGENTS.md`, `.agent/TASK.md`, `.github/workflows/ci.yml` | Documentação central, auditoria de deriva e roadmap do ecossistema. |
@@ -221,10 +221,10 @@ flowchart TD
     F --> F4["Parâmetros de kernel e host protegidos por INVARIANTS.md"]
 
     A -->|"Coleta Multi-Site com Agentes"| G["branch harvester"]
-    G --> G1["Metas e limites rígidos em .agent/SCOPE.md"]
-    G --> G2["Prompts agnósticos de Orquestrador/Worker"]
+    G --> G1["Separação Scouters vs. Harvesters em .agent/SCOPE.md"]
+    G --> G2["Servidor MCP SQLite zero-dependência"]
     G --> G3["Escada HTTP/XHR antes de agent-browser isolado"]
-    G --> G4["Schema JSONL com evidência e circuit breakers"]
+    G --> G4["Schema JSON com evidência e circuit breakers"]
 ```
 
 ## Forks e Ambientes Corporativos

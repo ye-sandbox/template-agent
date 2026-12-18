@@ -45,7 +45,7 @@ flowchart TD
 | **`greenfield`** | Clean projects built from scratch | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Clean git root, ADR decision diary, opt-in `--with-ecosystem`. |
 | **`brownfield`** | Existing and legacy codebases | `.agent/INVARIANTS.md`, `install.sh` | Non-destructive injection, Chesterton's fences, Task 00 Discovery, opt-in `--with-ecosystem`. |
 | **`blackbox`** | Reverse engineering and closed APIs | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Route discovery catalog, replay fixtures, defensive rate limits. |
-| **`harvester`** | Multi-agent web harvesting | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `schemas/output.schema.json`, `init.sh` | Harness-agnostic orchestrator + low-cost browser/HTTP workers, hard budget caps, grounded JSONL outputs. |
+| **`harvester`** | Multi-agent web harvesting | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `scripts/harvester_mcp.py`, `schemas/output.schema.json`, `init.sh` | Scouters + Harvesters coordinated via zero-dependency SQLite MCP queue, hard budget caps, grounded outputs. |
 | **`infra`** | Docker Compose, services, and Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Service topology, strict healthchecks, memory boundaries. |
 | **`baremetal`** | Workstation and host OS tuning | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Rollback-first scripts, system inventory, kernel parameter safety. |
 | **`main`** | Hub governance and starter matrix | `AGENTS.md`, `.agent/TASK.md`, `.github/workflows/ci.yml` | Central documentation, drift audits, and ecosystem roadmap. |
@@ -221,10 +221,10 @@ flowchart TD
     F --> F4["Kernel and host parameters guarded by INVARIANTS.md"]
 
     A -->|"Multi-Site Agentic Scraping"| G["harvester branch"]
-    G --> G1["Goals & hard caps in .agent/SCOPE.md"]
-    G --> G2["Harness-agnostic Orchestrator/Worker prompts"]
+    G --> G1["Scouters vs. Harvesters in .agent/SCOPE.md"]
+    G --> G2["Zero-dependency SQLite MCP queue server"]
     G --> G3["HTTP/XHR ladder before isolated agent-browser"]
-    G --> G4["Grounded JSONL schema with anti-ban breakers"]
+    G --> G4["Grounded JSON schema with anti-ban breakers"]
 ```
 
 ## Forks & Enterprise Deployments
