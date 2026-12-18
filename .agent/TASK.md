@@ -78,7 +78,7 @@
 | `[14.1]` | Add Harvester Multi-Agent Scraping Starter Branch | `62bd627` (harvester), `37d0803`, `f790258` (main) | 2026-12-18 |
 | `[14.2]` | Add Scouter/Harvester Role Split and Zero-Dependency MCP Queue Server | `d5a7586` (harvester), `1ff43cd`, `635ef92` (main) | 2026-12-18 |
 | `[14.3]` | Add Curator Role, Wave/Tier Telemetry, and CSV/Metrics Exports to Harvester | `187300c` (harvester), `54478ce`, `ce996cf` (main) | 2026-12-18 |
-| `[14.4]` | Add HTML-to-Markdown Extraction Helper & Converter Ladder to Harvester | `851fb37` (harvester), `f435195`, `0754c85` (main) | 2026-12-18 |
+| `[14.4]` | Add HTML-to-Markdown Extraction Helper & Converter Ladder to Harvester | `851fb37`, `9582e3a` (harvester), `f435195`, `0754c85` (main) | 2026-12-18 |
 
 ---
 
