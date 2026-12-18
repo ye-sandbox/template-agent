@@ -13,7 +13,7 @@ Configure the initial harvesting contract, verify browser/HTTP tooling, and adap
 
 - [ ] Complete `.agent/SCOPE.md` with target domain, allowed/forbidden sources, coverage goals, and hard budget caps.
 - [ ] Customize `schemas/output.schema.json` with domain-specific fields while keeping `source_url`, `extracted_at`, and `raw_evidence` required.
-- [ ] Choose your execution harness in `.agent/TOOLS.md` (T3 Code, Codex, Antigravity, Maestri, or custom script) and verify `agent-browser --version` / `agent-browser doctor` if browser scraping is required.
+- [ ] Choose your execution harness in `.agent/TOOLS.md` (T3 Code, Codex, Antigravity, Maestri, or custom script), verify `agent-browser --version` / `agent-browser doctor` if browser scraping is required, and provision a local HTML-to-Markdown converter (`uv tool install trafilatura`, `uv tool install markitdown`, or `npm i -g defuddle` — falling back to `scripts/html_to_md.py` stdlib mode only if unavailable).
 - [ ] Run `./tests/smoke.sh` and verify exit code 0.
 
 ---

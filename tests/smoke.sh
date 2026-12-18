@@ -292,6 +292,23 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
         check=True,
     )
     assert "empty_js_shell" in spa_proc.stderr, spa_proc.stderr
+
+    # Verify external command resolution prioritizes PATH binaries and optional uvx/npx runners cleanly
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("html_to_md", root / "scripts" / "html_to_md.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    orig_which = mod.shutil.which
+    try:
+        mod.shutil.which = lambda name: f"/usr/bin/{name}" if name in {"uvx", "npx"} else None
+        assert mod._build_external_command("trafilatura", allow_runners=False) is None
+        cmd_uvx, use_tmp = mod._build_external_command("trafilatura", allow_runners=True)
+        assert cmd_uvx[0] == "/usr/bin/uvx" and "trafilatura" in cmd_uvx and use_tmp is False
+        cmd_npx, use_tmp_def = mod._build_external_command("defuddle", allow_runners=True)
+        assert cmd_npx[0] == "/usr/bin/npx" and "defuddle" in cmd_npx and use_tmp_def is True
+    finally:
+        mod.shutil.which = orig_which
 PY
 elif command -v jq >/dev/null 2>&1; then
   jq empty "schemas/output.schema.json"

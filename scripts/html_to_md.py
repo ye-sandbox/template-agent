@@ -260,45 +260,83 @@ def convert_with_stdlib(raw_html: str, *, base_url: str = "", keep_chrome: bool 
     return parser.get_markdown()
 
 
-def convert_with_external(engine: str, raw_html: str) -> str | None:
-    """Invoke a locally installed ready-made CLI converter if present on PATH."""
-    binary = shutil.which(engine)
-    if not binary:
+def _run_cli(
+    cmd: list[str],
+    *,
+    raw_html: str,
+    use_tempfile: bool = False,
+    timeout: int = 20,
+) -> str | None:
+    """Run an external CLI converter via stdin or a temporary .html file."""
+    try:
+        if use_tempfile:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".html", encoding="utf-8") as tmp:
+                tmp.write(raw_html)
+                tmp.flush()
+                proc = subprocess.run(
+                    [*cmd, tmp.name],
+                    text=True,
+                    capture_output=True,
+                    timeout=timeout,
+                )
+        else:
+            proc = subprocess.run(
+                cmd,
+                input=raw_html,
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+            )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
+
+
+def _build_external_command(engine: str, *, allow_runners: bool = False) -> tuple[list[str], bool] | None:
+    """Resolve an external converter command (direct PATH binary first, optional uvx/npx runner)."""
+    if engine == "trafilatura":
+        if binary := shutil.which("trafilatura"):
+            return [binary, "--output-format", "markdown"], False
+        if allow_runners and (uvx := shutil.which("uvx")):
+            return [uvx, "--quiet", "trafilatura", "--output-format", "markdown"], False
         return None
 
-    if engine == "trafilatura":
-        proc = subprocess.run(
-            [binary, "--output-format", "markdown"],
-            input=raw_html,
-            text=True,
-            capture_output=True,
-            timeout=20,
-        )
-        return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
-
     if engine == "markitdown":
+        if binary := shutil.which("markitdown"):
+            return [binary], True
+        if allow_runners and (uvx := shutil.which("uvx")):
+            return [uvx, "--quiet", "markitdown"], True
+        return None
+
+    if engine == "defuddle":
+        if binary := shutil.which("defuddle"):
+            return [binary, "parse", "--md"], True
+        if allow_runners and (npx := shutil.which("npx")):
+            return [npx, "-y", "defuddle", "parse", "--md"], True
+        return None
+
+    if engine == "pandoc":
+        if binary := shutil.which("pandoc"):
+            return [binary, "-f", "html", "-t", "gfm", "--wrap=none"], False
+        return None
+
+    return None
+
+
+def convert_with_external(engine: str, raw_html: str, *, allow_runners: bool = False) -> str | None:
+    """Invoke a ready-made CLI converter (PATH binary or optional uvx/npx runner)."""
+    spec = _build_external_command(engine, allow_runners=allow_runners)
+    if not spec:
+        return None
+    cmd, use_tempfile = spec
+    if engine == "defuddle":
+        # defuddle expects: defuddle parse <file> --md
         with tempfile.NamedTemporaryFile(mode="w", suffix=".html", encoding="utf-8") as tmp:
             tmp.write(raw_html)
             tmp.flush()
-            proc = subprocess.run(
-                [binary, tmp.name],
-                text=True,
-                capture_output=True,
-                timeout=20,
-            )
-        return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
-
-    if engine == "pandoc":
-        proc = subprocess.run(
-            [binary, "-f", "html", "-t", "gfm", "--wrap=none"],
-            input=raw_html,
-            text=True,
-            capture_output=True,
-            timeout=20,
-        )
-        return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
-
-    return None
+            prefix = cmd[:-1]  # strip trailing "--md"
+            return _run_cli([*prefix, tmp.name, "--md"], raw_html="", use_tempfile=False)
+    return _run_cli(cmd, raw_html=raw_html, use_tempfile=use_tempfile)
 
 
 def convert_html(
@@ -308,6 +346,7 @@ def convert_html(
     base_url: str = "",
     keep_chrome: bool = False,
     include_json_ld: bool = False,
+    allow_runners: bool = False,
     max_chars: int = 0,
 ) -> tuple[str, list[str], str]:
     """Convert HTML to Markdown and return (markdown, diagnostic_hints, engine_used)."""
@@ -318,8 +357,8 @@ def convert_html(
     engine_used = "stdlib"
 
     if engine == "auto":
-        for candidate in ("trafilatura", "markitdown"):
-            output = convert_with_external(candidate, raw_html)
+        for candidate in ("trafilatura", "markitdown", "defuddle"):
+            output = convert_with_external(candidate, raw_html, allow_runners=allow_runners)
             if output:
                 markdown = output
                 engine_used = candidate
@@ -329,7 +368,7 @@ def convert_html(
     elif engine == "stdlib":
         markdown = convert_with_stdlib(raw_html, base_url=base_url, keep_chrome=keep_chrome)
     else:
-        output = convert_with_external(engine, raw_html)
+        output = convert_with_external(engine, raw_html, allow_runners=allow_runners)
         if output is None:
             raise RuntimeError(f"Requested converter engine '{engine}' is unavailable or returned empty output.")
         markdown = output
@@ -357,9 +396,14 @@ def main() -> int:
     parser.add_argument("--base-url", default="", help="Base URL for resolving relative links")
     parser.add_argument(
         "--engine",
-        choices=("auto", "stdlib", "trafilatura", "markitdown", "pandoc"),
+        choices=("auto", "stdlib", "trafilatura", "markitdown", "defuddle", "pandoc"),
         default="auto",
-        help="Conversion engine (default: auto -> local trafilatura/markitdown if on PATH, else stdlib)",
+        help="Conversion engine (default: auto -> local trafilatura/markitdown/defuddle, else stdlib fallback)",
+    )
+    parser.add_argument(
+        "--allow-runners",
+        action="store_true",
+        help="Allow uvx/npx on-demand runner dispatch when direct PATH binaries are absent",
     )
     parser.add_argument(
         "--keep-chrome",
@@ -391,6 +435,7 @@ def main() -> int:
             base_url=args.base_url,
             keep_chrome=args.keep_chrome,
             include_json_ld=args.json_ld,
+            allow_runners=args.allow_runners,
             max_chars=args.max_chars,
         )
     except RuntimeError as exc:

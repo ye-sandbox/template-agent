@@ -41,17 +41,14 @@ agent-browser --session "$SESSION" close
 
 ## 2b. HTML-to-Markdown Conversion (Tier 2 Token Savings)
 
-Never paste raw HTML into low-cost worker contexts. Pipe HTTP responses through [`scripts/html_to_md.py`](../scripts/html_to_md.py) in the shell so `<script>`, `<style>`, `<svg>`, `<nav>`, and `<footer>` boilerplate is stripped before the model reads the output:
+Never paste raw HTML into low-cost worker contexts. Pipe HTTP responses through [`scripts/html_to_md.py`](../scripts/html_to_md.py) in the shell so battle-tested converters strip boilerplate (and raw HTML never enters LLM context):
 
 ```bash
-curl -fsSL "$URL" | python3 scripts/html_to_md.py --base-url "$URL" --json-ld --max-chars 24000
+curl -fsSL "$URL" | python3 scripts/html_to_md.py --base-url "$URL" --json-ld --allow-runners --max-chars 24000
 ```
 
-- **Zero-Dependency Default + Local Auto-Engine:** `--engine auto` uses locally installed `trafilatura` or `markitdown` if present on `PATH`, falling back cleanly to the built-in Python stdlib converter (`--engine stdlib`).
-- **Ready-Made External Tools (Optional):** When `uvx`, `npx`, or system packages are permitted by `.agent/SCOPE.md`, established converters reduce boilerplate even further:
-  - `uvx trafilatura --output-format markdown` (best boilerplate/article extraction for news/blogs/directories)
-  - `uvx markitdown` (also handles PDFs, `.docx`, `.xlsx`, and HTML)
-  - `npx defuddle parse <url_or_file> --md` or `pandoc -f html -t gfm --wrap=none`
+- **Ready-Made Local Tools First (Recommended in Task `[00.1]`):** Established converters handle messy real-world `<div>`-soup, cookie banners, and broken tags far better than a minimal parser. Install one locally (`uv tool install trafilatura`, `uv tool install markitdown`, or `npm i -g defuddle`), or pass `--allow-runners` to dispatch via `uvx` / `npx` (`uvx trafilatura`, `uvx markitdown`, `npx -y defuddle`).
+- **Offline Stdlib Fallback:** When no ready-made tool is installed (or `--allow-runners` is omitted offline), `scripts/html_to_md.py` falls back cleanly to its zero-dependency Python `HTMLParser` (`--engine stdlib`) so bootstrap and CI smoke tests remain portable.
 - **Ordering Invariant:** Always inspect raw HTML/status first for `401`/`403`/`429`, CAPTCHA gates, and empty JS shells (`<div id="root"></div>`, `<div id="__next"></div>`), and pass `--json-ld` when structured `application/ld+json` metadata may be present. Avoid sending sensitive or authenticated URLs to third-party web reader APIs unless explicitly allowed in `.agent/SCOPE.md`.
 
 ---
