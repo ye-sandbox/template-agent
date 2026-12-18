@@ -196,6 +196,7 @@ assert_harvester() {
   need_file .agent/prompts/worker-http.md
   need_file .agent/prompts/curator.md
   need_file scripts/harvester_mcp.py
+  need_file scripts/html_to_md.py
   need_file schemas/output.schema.json
   need_grep .agent/SCOPE.md 'curator_volume_threshold' -qF
   need_grep .agent/TASK.md '### \[00\.1\] Define Scraping Scope, Output Schema, and Tool Readiness' -qE
@@ -227,6 +228,7 @@ assert_harvester() {
   need_grep .agent/SCOPE.md 'scout_target_queue_size' -qF
   need_grep .agent/prompts/worker-browser.md 'queue_claim' -qF
   need_grep .agent/prompts/worker-browser.md 'close' -qF
+  need_grep .agent/prompts/worker-http.md 'html_to_md.py' -qF
 }
 
 assert_infra() {
