@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Isolated `harvester` starter branch (`[14.1]`) for harness-agnostic multi-agent web scraping, including `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/skills/agentic-scraping/SKILL.md`, Orchestrator/Worker prompts (`.agent/prompts/{orchestrator,worker-browser,worker-http}.md`), `schemas/output.schema.json`, `init.sh`, and zero-dependency `tests/smoke.sh`.
 - Formal YAGNI audit and pruning blueprint in [`docs/yagni-analysis.md`](docs/yagni-analysis.md).
 
 ### Changed

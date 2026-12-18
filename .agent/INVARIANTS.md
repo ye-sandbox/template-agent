@@ -6,7 +6,7 @@
 
 ## 1. Branch Isolation & Repository Invariants
 
-- **Zero Cross-Branch Merges:** Starters exist as disjoint roots on specialized branches (`main`, `greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`). Merging across template branches is strictly forbidden (`[P0]`). Propagation is performed exclusively via atomic cherry-picking or selective file checkout (`git checkout <branch> -- <path>`).
+- **Zero Cross-Branch Merges:** Starters exist as disjoint roots on specialized branches (`main`, `greenfield`, `brownfield`, `blackbox`, `harvester`, `infra`, `baremetal`). Merging across template branches is strictly forbidden (`[P0]`). Propagation is performed exclusively via atomic cherry-picking or selective file checkout (`git checkout <branch> -- <path>`).
 - **Clean Starter Roots:** Template starter files must never be placed directly on `main`. `main` is exclusively the governance and documentation hub.
 
 ## 2. ADR Consolidation & Documentation Invariants

@@ -33,6 +33,7 @@ flowchart TD
     Main -.->|"Selective sync / Cherry-pick"| Greenfield["greenfield (From-Scratch Starters)"]
     Main -.->|"Selective sync / Cherry-pick"| Brownfield["brownfield (Legacy Adoption)"]
     Main -.->|"Selective sync / Cherry-pick"| Blackbox["blackbox (Reverse Engineering)"]
+    Main -.->|"Selective sync / Cherry-pick"| Harvester["harvester (Multi-Agent Scraping)"]
     Main -.->|"Selective sync / Cherry-pick"| Infra["infra (Services & Homelab)"]
     Main -.->|"Selective sync / Cherry-pick"| Baremetal["baremetal (Workstation & OS Tuning)"]
 ```
@@ -44,6 +45,7 @@ flowchart TD
 | **`greenfield`** | Clean projects built from scratch | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Clean git root, ADR decision diary, opt-in `--with-ecosystem`. |
 | **`brownfield`** | Existing and legacy codebases | `.agent/INVARIANTS.md`, `install.sh` | Non-destructive injection, Chesterton's fences, Task 00 Discovery, opt-in `--with-ecosystem`. |
 | **`blackbox`** | Reverse engineering and closed APIs | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Route discovery catalog, replay fixtures, defensive rate limits. |
+| **`harvester`** | Multi-agent web harvesting | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `schemas/output.schema.json`, `init.sh` | Harness-agnostic orchestrator + low-cost browser/HTTP workers, hard budget caps, grounded JSONL outputs. |
 | **`infra`** | Docker Compose, services, and Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Service topology, strict healthchecks, memory boundaries. |
 | **`baremetal`** | Workstation and host OS tuning | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Rollback-first scripts, system inventory, kernel parameter safety. |
 | **`main`** | Hub governance and starter matrix | `AGENTS.md`, `.agent/TASK.md`, `.github/workflows/ci.yml` | Central documentation, drift audits, and ecosystem roadmap. |
@@ -155,9 +157,28 @@ rm -rf .git && git init -b main && git add . && git commit -m "chore: initial se
 **First prompt for the agent:**
 > "Read AGENTS.md, .agent/BASELINE.md, .agent/INVARIANTS.md, and .agent/skills/baremetal-tuning/SKILL.md. Present your implementation plan for Task [00.1] Baseline System Audit & Performance Discovery before running any modification or privileged commands."
 
+### 6. Multi-Agent Web Harvesting (Harvester)
+
+Scaffold a harness-agnostic multi-agent scraping workspace (intermediate Orchestrator + low-cost `agent-browser` / HTTP workers):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ye-sandbox/template-agent/harvester/init.sh | bash -s -- my-harvester-project
+cd my-harvester-project
+```
+
+*Alternative via Git clone:*
+```bash
+git clone --depth 1 -b harvester https://github.com/ye-sandbox/template-agent.git my-harvester-project
+cd my-harvester-project
+rm -rf .git && git init -b main && git add . && git commit -m "chore: initial setup"
+```
+
+**First prompt for the agent:**
+> "Read AGENTS.md, .agent/TASK.md, .agent/NOTES.md, .agent/SCOPE.md, .agent/TOOLS.md, and .agent/skills/agentic-scraping/SKILL.md. Present your implementation plan for Task [00.1] Define Scraping Scope, Output Schema, and Tool Readiness before launching harvesting waves."
+
 ## Configuration
 
-`.env.example` ships as a clean, empty template on `main` and all five starters so projects define only the variables they actually need.
+`.env.example` ships as a clean, empty template on `main` and all six starters so projects define only the variables they actually need.
 
 | Variable | Description | Default | Required |
 | :--- | :--- | :--- | :--- |
@@ -198,6 +219,12 @@ flowchart TD
     F --> F2["Rollback-first: atomic backup and revert scripts"]
     F --> F3["Audited modifications in .agent/TUNINGS.md"]
     F --> F4["Kernel and host parameters guarded by INVARIANTS.md"]
+
+    A -->|"Multi-Site Agentic Scraping"| G["harvester branch"]
+    G --> G1["Goals & hard caps in .agent/SCOPE.md"]
+    G --> G2["Harness-agnostic Orchestrator/Worker prompts"]
+    G --> G3["HTTP/XHR ladder before isolated agent-browser"]
+    G --> G4["Grounded JSONL schema with anti-ban breakers"]
 ```
 
 ## Forks & Enterprise Deployments
@@ -235,6 +262,7 @@ git checkout main && git merge upstream/main
 git checkout greenfield && git merge upstream/greenfield
 git checkout brownfield && git merge upstream/brownfield
 git checkout blackbox && git merge upstream/blackbox
+git checkout harvester && git merge upstream/harvester
 git checkout infra && git merge upstream/infra
 git checkout baremetal && git merge upstream/baremetal
 ```
@@ -264,7 +292,7 @@ git checkout baremetal && git merge upstream/baremetal
 
 ### Lean Baseline & Hermetic Skills
 
-Each starter ships only the core governance files (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, clean `.env.example`, `.gitignore`) plus artifacts specific to its domain (`ENDPOINTS.md` on `blackbox`, `SERVICES.md` + `compose.yaml.example` on `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` on `baremetal`). Multi-repo topology (`.agent/ECOSYSTEM.md`) is opt-in via `--with-ecosystem` on `greenfield` and `brownfield`.
+Each starter ships only the core governance files (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, clean `.env.example`, `.gitignore`) plus artifacts specific to its domain (`ENDPOINTS.md` on `blackbox`, `SCOPE.md` + `TOOLS.md` + role prompts + `schemas/output.schema.json` on `harvester`, `SERVICES.md` + `compose.yaml.example` on `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` on `baremetal`). Multi-repo topology (`.agent/ECOSYSTEM.md`) is opt-in via `--with-ecosystem` on `greenfield` and `brownfield`.
 
 Heavy swarm orchestration (`[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/`) is preserved separately in [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Under the Hermetic Skills contract, procedural skills live in `.agent/skills/` when needed by the project or are injected directly into the task prompt rather than searched across the host filesystem.
 

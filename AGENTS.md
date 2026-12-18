@@ -14,12 +14,12 @@ Central governance specification for maintaining and evolving the Agent-Driven D
   - `docs/**`, `README.md`, `README.pt-br.md`, `CHANGELOG.md`
   - `.github/workflows/**`, `.github/scripts/**`
 - **IMMUTABLE PATHS:**
-  - Specialized starter files on `main` (starter filetrees belong exclusively to their respective branches: `greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`).
+  - Specialized starter files on `main` (starter filetrees belong exclusively to their respective branches: `greenfield`, `brownfield`, `blackbox`, `harvester`, `infra`, `baremetal`).
   - `.env` files, credentials, private tokens, and host dotfiles (`~/.ssh`, `~/.aws`).
 - **FORBIDDEN ACTIONS:**
   - `[P0]` MUST NOT mutate files in other repositories without explicit human permission explaining target repository, affected files, and planned changes.
   - `[P0]` MUST NOT touch or inspect host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles).
-  - `[P0]` MUST NOT execute `git merge` between specialized branches (`main`, `greenfield`, `brownfield`, `blackbox`, `infra`, `baremetal`).
+  - `[P0]` MUST NOT execute `git merge` between specialized branches (`main`, `greenfield`, `brownfield`, `blackbox`, `harvester`, `infra`, `baremetal`).
   - `[P0]` MUST NOT execute destructive Git operations (`git push --force`, `git reset --hard`, `git clean -fd`) without explicit human instruction.
   - `[P0]` MUST NOT commit unscrubbed credentials, API keys, or private tokens.
   - `[P1]` MUST NOT create task-specific headings (`## [Task XX.Y]`) in `.agent/NOTES.md`. History lives in `git log` and `.agent/ARCHIVE.md`; architectural decisions append to `docs/adr/decisions.md`.
@@ -49,6 +49,7 @@ Starters exist as isolated roots on specialized branches. NEVER merge across bra
 | **`greenfield`** | Scratch Starter | Clean starter kit (`docs/adr/decisions.md`, `.agent/`, `init.sh`). |
 | **`brownfield`** | Legacy Adoption | Non-destructive injection kit (`install.sh`, `.agent/INVARIANTS.md`, Task 00 Discovery). |
 | **`blackbox`** | Reverse Engineering | Closed APIs and scrapers (`.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh`). |
+| **`harvester`** | Multi-Agent Scraping | Harness-agnostic orchestrator + low-cost browser/HTTP workers (`.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `schemas/output.schema.json`, `init.sh`). |
 | **`infra`** | Service Orchestration | Docker Compose and homelab (`.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example`, `docs/`, `init.sh`). |
 | **`baremetal`** | Workstation & OS Tuning | Host tuning and benchmarks (`.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `benchmarks/`, `init.sh`). |
 

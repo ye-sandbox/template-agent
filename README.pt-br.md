@@ -33,6 +33,7 @@ flowchart TD
     Main -.->|"Sincronização seletiva / Cherry-pick"| Greenfield["greenfield (Projetos do Zero)"]
     Main -.->|"Sincronização seletiva / Cherry-pick"| Brownfield["brownfield (Adoção em Legados)"]
     Main -.->|"Sincronização seletiva / Cherry-pick"| Blackbox["blackbox (Engenharia Reversa)"]
+    Main -.->|"Sincronização seletiva / Cherry-pick"| Harvester["harvester (Scraping Multi-Agente)"]
     Main -.->|"Sincronização seletiva / Cherry-pick"| Infra["infra (Serviços e Homelab)"]
     Main -.->|"Sincronização seletiva / Cherry-pick"| Baremetal["baremetal (Workstation e Tuning)"]
 ```
@@ -44,6 +45,7 @@ flowchart TD
 | **`greenfield`** | Projetos novos construídos do zero | `docs/adr/decisions.md`, `AGENTS.md`, `init.sh` | Raiz Git limpa, diário de decisões ADR, `--with-ecosystem` opt-in. |
 | **`brownfield`** | Bases de código existentes e legados | `.agent/INVARIANTS.md`, `install.sh` | Injeção não destrutiva, cercas de Chesterton, Task 00 Discovery, `--with-ecosystem` opt-in. |
 | **`blackbox`** | Engenharia reversa e APIs fechadas | `.agent/ENDPOINTS.md`, `.agent/skills/reverse-engineering/`, `init.sh` | Catálogo de rotas descobertas, fixtures de replay, rate limits defensivos. |
+| **`harvester`** | Coleta web multi-agente | `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/prompts/`, `schemas/output.schema.json`, `init.sh` | Orquestrador agnóstico + workers leves (`agent-browser`/HTTP), limites de exaustão, saída JSONL com evidência. |
 | **`infra`** | Docker Compose, serviços e Homelab | `.agent/SERVICES.md`, `.agent/skills/compose-service/`, `compose.yaml.example` | Topologia de serviços, healthchecks estritos, limites de memória. |
 | **`baremetal`** | Otimização de workstation e SO | `.agent/BASELINE.md`, `.agent/INVARIANTS.md`, `.agent/TUNINGS.md`, `init.sh` | Scripts rollback-first, inventário de sistema, proteção de kernel. |
 | **`main`** | Governança do hub e matriz geral | `AGENTS.md`, `.agent/TASK.md`, `.github/workflows/ci.yml` | Documentação central, auditoria de deriva e roadmap do ecossistema. |
@@ -155,9 +157,28 @@ rm -rf .git && git init -b main && git add . && git commit -m "chore: initial se
 **Primeiro prompt para o agente:**
 > "Leia AGENTS.md, .agent/BASELINE.md, .agent/INVARIANTS.md e a skill em .agent/skills/baremetal-tuning/SKILL.md. Apresente seu plano de implementação para a Tarefa [00.1] Auditoria de Baseline e Descoberta de Performance antes de executar modificações ou comandos privilegiados."
 
+### 6. Coleta Web Multi-Agente (Harvester)
+
+Inicialize um workspace agnóstico de orquestrador para scraping multi-agente (Orquestrador intermediário + workers leves com `agent-browser` / HTTP):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ye-sandbox/template-agent/harvester/init.sh | bash -s -- meu-projeto-harvester
+cd meu-projeto-harvester
+```
+
+*Alternativa via clone do Git:*
+```bash
+git clone --depth 1 -b harvester https://github.com/ye-sandbox/template-agent.git meu-projeto-harvester
+cd meu-projeto-harvester
+rm -rf .git && git init -b main && git add . && git commit -m "chore: initial setup"
+```
+
+**Primeiro prompt para o agente:**
+> "Leia AGENTS.md, .agent/TASK.md, .agent/NOTES.md, .agent/SCOPE.md, .agent/TOOLS.md e .agent/skills/agentic-scraping/SKILL.md. Apresente seu plano de implementação para a Tarefa [00.1] Define Scraping Scope, Output Schema, and Tool Readiness antes de iniciar ondas de coleta."
+
 ## Configuração
 
-O `.env.example` é entregue como um template limpo e vazio na `main` e nos cinco starters para que cada projeto declare apenas as variáveis de que realmente precisa.
+O `.env.example` é entregue como um template limpo e vazio na `main` e nos seis starters para que cada projeto declare apenas as variáveis de que realmente precisa.
 
 | Variável | Descrição | Padrão | Obrigatório |
 | :--- | :--- | :--- | :--- |
@@ -198,6 +219,12 @@ flowchart TD
     F --> F2["Rollback-first: scripts de backup e reversão atômicos"]
     F --> F3["Modificações auditadas em .agent/TUNINGS.md"]
     F --> F4["Parâmetros de kernel e host protegidos por INVARIANTS.md"]
+
+    A -->|"Coleta Multi-Site com Agentes"| G["branch harvester"]
+    G --> G1["Metas e limites rígidos em .agent/SCOPE.md"]
+    G --> G2["Prompts agnósticos de Orquestrador/Worker"]
+    G --> G3["Escada HTTP/XHR antes de agent-browser isolado"]
+    G --> G4["Schema JSONL com evidência e circuit breakers"]
 ```
 
 ## Forks e Ambientes Corporativos
@@ -235,6 +262,7 @@ git checkout main && git merge upstream/main
 git checkout greenfield && git merge upstream/greenfield
 git checkout brownfield && git merge upstream/brownfield
 git checkout blackbox && git merge upstream/blackbox
+git checkout harvester && git merge upstream/harvester
 git checkout infra && git merge upstream/infra
 git checkout baremetal && git merge upstream/baremetal
 ```
@@ -264,7 +292,7 @@ git checkout baremetal && git merge upstream/baremetal
 
 ### Baseline Enxuta e Skills Herméticas
 
-Cada starter entrega apenas a governança essencial (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, `.env.example` limpo, `.gitignore`) somada aos artefatos específicos de seu domínio (`ENDPOINTS.md` na `blackbox`, `SERVICES.md` + `compose.yaml.example` na `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` na `baremetal`). A topologia multi-repo (`.agent/ECOSYSTEM.md`) é opt-in via `--with-ecosystem` em `greenfield` e `brownfield`.
+Cada starter entrega apenas a governança essencial (`AGENTS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `docs/adr/decisions.md`, `.env.example` limpo, `.gitignore`) somada aos artefatos específicos de seu domínio (`ENDPOINTS.md` na `blackbox`, `SCOPE.md` + `TOOLS.md` + prompts + `schemas/output.schema.json` na `harvester`, `SERVICES.md` + `compose.yaml.example` na `infra`, `BASELINE.md` + `TUNINGS.md` + `benchmarks/` na `baremetal`). A topologia multi-repo (`.agent/ECOSYSTEM.md`) é opt-in via `--with-ecosystem` em `greenfield` e `brownfield`.
 
 O fluxo pesado de swarm (`[BATCH: Bx]` / `[PARALLEL: Wx]` / `.agent/scratch/specs/`) segue preservado separadamente em [`ye-sandbox/template-agent-swarm`](https://github.com/ye-sandbox/template-agent-swarm). Pelo contrato de Skills Herméticas, skills procedurais ficam em `.agent/skills/` apenas quando o projeto precisa delas ou são injetadas diretamente no prompt da tarefa, sem varreduras no filesystem do host.
 
