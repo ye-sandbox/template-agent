@@ -46,7 +46,8 @@ flowchart TD
 ├── .env.example                               # Clean environment template
 ├── .gitignore                                 # Ignores .env, data/, *.har, cookies, and scratch files
 ├── scripts/
-│   └── harvester_mcp.py                       # Zero-dependency SQLite WAL MCP queue & telemetry server
+│   ├── harvester_mcp.py                       # Zero-dependency SQLite WAL MCP queue & telemetry server
+│   └── html_to_md.py                          # Zero-dependency HTML-to-Markdown converter (+ local CLI auto-dispatch)
 ├── schemas/
 │   └── output.schema.json                     # Grounded JSON Schema contract for extracted items
 ├── tests/

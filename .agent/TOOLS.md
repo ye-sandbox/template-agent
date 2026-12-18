@@ -9,7 +9,7 @@
 | Tier | Tool / Mechanism | When to Use | Mandatory Guardrails |
 | :---: | :--- | :--- | :--- |
 | **1** | **Discovery / Scouter (`search_web` / sitemaps / `robots.txt`)** | Discovering candidate domains, places, or seed URLs inside `.agent/SCOPE.md`. | Scouters run first when `queue.pending` is empty; enqueue normalized candidates via `queue_enqueue` and check `recent_queries` to avoid duplicate searches. |
-| **2** | **Lightweight HTTP (`curl` / `httpx` / `fetch`)** | Static HTML (SSR), RSS/XML sitemaps, PDFs, or clean public JSON APIs. | 10x faster and cheaper than Chromium; prefer whenever content exists in initial HTML or known XHR endpoints. |
+| **2** | **Lightweight HTTP (`curl` / `httpx` + HTML→Markdown)** | Static HTML (SSR), RSS/XML sitemaps, PDFs, or clean public JSON APIs. | 10x faster and cheaper than Chromium; pipe HTML through `scripts/html_to_md.py` (or `trafilatura`/`markitdown`/`defuddle`) so raw HTML never enters LLM context, after checking SPA/anti-bot markers. |
 | **3** | **Semantic Browser (`agent-browser`)** | SPAs (React/Next/Vue), JS-rendered listings, interactive filters, pagination clicks, infinite scroll. | Isolated `--session "$SESSION"`; `snapshot -i -c` + `batch --bail` (no per-turn screenshots); `TMPDIR=/tmp`; mandatory `close`. |
 | **4** | **XHR Shortcut (`agent-browser network requests`)** | Heavy JS sites whose data arrives via background `Fetch/XHR` JSON calls. | Inspect `network requests --type xhr,fetch` once on page 1; if a clean public JSON API is revealed, call `queue_update_tier(domain=..., tier_hint="http", discovered_api=...)` to downgrade remaining pages to Tier 2. |
 
@@ -36,6 +36,23 @@ agent-browser --session "$SESSION" network requests --type xhr,fetch
 # Mandatory teardown (also run by orchestrator/runner on worker failure):
 agent-browser --session "$SESSION" close
 ```
+
+---
+
+## 2b. HTML-to-Markdown Conversion (Tier 2 Token Savings)
+
+Never paste raw HTML into low-cost worker contexts. Pipe HTTP responses through [`scripts/html_to_md.py`](../scripts/html_to_md.py) in the shell so `<script>`, `<style>`, `<svg>`, `<nav>`, and `<footer>` boilerplate is stripped before the model reads the output:
+
+```bash
+curl -fsSL "$URL" | python3 scripts/html_to_md.py --base-url "$URL" --json-ld --max-chars 24000
+```
+
+- **Zero-Dependency Default + Local Auto-Engine:** `--engine auto` uses locally installed `trafilatura` or `markitdown` if present on `PATH`, falling back cleanly to the built-in Python stdlib converter (`--engine stdlib`).
+- **Ready-Made External Tools (Optional):** When `uvx`, `npx`, or system packages are permitted by `.agent/SCOPE.md`, established converters reduce boilerplate even further:
+  - `uvx trafilatura --output-format markdown` (best boilerplate/article extraction for news/blogs/directories)
+  - `uvx markitdown` (also handles PDFs, `.docx`, `.xlsx`, and HTML)
+  - `npx defuddle parse <url_or_file> --md` or `pandoc -f html -t gfm --wrap=none`
+- **Ordering Invariant:** Always inspect raw HTML/status first for `401`/`403`/`429`, CAPTCHA gates, and empty JS shells (`<div id="root"></div>`, `<div id="__next"></div>`), and pass `--json-ld` when structured `application/ld+json` metadata may be present. Avoid sending sensitive or authenticated URLs to third-party web reader APIs unless explicitly allowed in `.agent/SCOPE.md`.
 
 ---
 

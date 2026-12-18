@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Zero-dependency HTML-to-Markdown converter with optional ready-made engine dispatch.
+
+Reads HTML from stdin or a file path, detects empty SPA shells or anti-bot gates
+on the raw HTML before stripping tags, optionally extracts embedded JSON-LD,
+and converts content to clean Markdown for low-cost HTTP harvester workers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin
+
+DEFAULT_DROP_TAGS = {"script", "style", "noscript", "svg", "template", "iframe", "nav", "footer"}
+CHROME_KEEP_DROP_TAGS = {"script", "style", "noscript", "svg", "template", "iframe"}
+
+ANTI_BOT_MARKERS = (
+    "cf-turnstile",
+    "g-recaptcha",
+    "h-captcha",
+    "captcha-delivery",
+    "/cdn-cgi/challenge-platform",
+    "just a moment...",
+    "attention required! | cloudflare",
+)
+
+SPA_SHELL_RE = re.compile(
+    r'<div[^>]+id=["\'](?:root|__next|app|__nuxt)["\'][^>]*>\s*</div>',
+    re.IGNORECASE,
+)
+JSON_LD_RE = re.compile(
+    r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+    re.IGNORECASE | re.DOTALL,
+)
+TAG_STRIP_RE = re.compile(r"<[^>]+>")
+
+
+def extract_json_ld(raw_html: str) -> list[str]:
+    """Extract valid or raw JSON-LD blocks before script tags are stripped."""
+    blocks: list[str] = []
+    for match in JSON_LD_RE.finditer(raw_html):
+        payload = html.unescape(match.group(1)).strip()
+        if not payload:
+            continue
+        try:
+            parsed = json.loads(payload)
+            blocks.append(json.dumps(parsed, ensure_ascii=False, indent=2))
+        except json.JSONDecodeError:
+            blocks.append(payload)
+    return blocks
+
+
+def inspect_raw_html(raw_html: str) -> list[str]:
+    """Return diagnostic hints for SPA shells or anti-bot challenges."""
+    hints: list[str] = []
+    lowered = raw_html.lower()
+    if any(marker in lowered for marker in ANTI_BOT_MARKERS):
+        hints.append("anti_bot_challenge detected; consider queue_release(status='blocked')")
+
+    no_scripts = re.sub(
+        r"<(script|style|noscript)[^>]*>.*?</\1>",
+        " ",
+        raw_html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    visible_text = re.sub(r"\s+", " ", TAG_STRIP_RE.sub(" ", html.unescape(no_scripts))).strip()
+    if SPA_SHELL_RE.search(raw_html) and len(visible_text) < 120:
+        hints.append("empty_js_shell detected; consider queue_release(status='needs_browser')")
+    return hints
+
+
+class _HTMLToMarkdownParser(HTMLParser):
+    """Streaming stdlib HTMLParser converting semantic HTML into clean Markdown."""
+
+    def __init__(self, *, base_url: str = "", keep_chrome: bool = False) -> None:
+        super().__init__(convert_charrefs=True)
+        self.base_url = base_url
+        self.drop_tags = CHROME_KEEP_DROP_TAGS if keep_chrome else DEFAULT_DROP_TAGS
+        self.drop_depth = 0
+        self.parts: list[str] = []
+        self.list_stack: list[tuple[str, int]] = []
+        self.link_stack: list[tuple[str, list[str]]] = []
+        self.in_pre = False
+        self.in_code = False
+        self.in_blockquote = False
+        self.in_table = False
+        self.table_rows: list[list[str]] = []
+        self.current_row: list[str] | None = None
+        self.current_cell: list[str] | None = None
+
+    def _emit(self, text: str) -> None:
+        if self.current_cell is not None:
+            self.current_cell.append(text)
+        elif self.link_stack:
+            self.link_stack[-1][1].append(text)
+        else:
+            self.parts.append(text)
+
+    def _resolve_url(self, url: str) -> str:
+        clean = url.strip()
+        if not clean or clean.startswith(("javascript:", "data:", "#")):
+            return ""
+        return urljoin(self.base_url, clean) if self.base_url else clean
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        if self.drop_depth > 0:
+            if tag in self.drop_tags:
+                self.drop_depth += 1
+            return
+        if tag in self.drop_tags:
+            self.drop_depth = 1
+            return
+
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            self._emit(f"\n\n{'#' * int(tag[1])} ")
+        elif tag in {"p", "section", "article", "main", "header"}:
+            self._emit("\n\n")
+        elif tag == "br":
+            self._emit("\n")
+        elif tag == "hr":
+            self._emit("\n\n---\n\n")
+        elif tag == "blockquote":
+            self.in_blockquote = True
+            self._emit("\n\n> ")
+        elif tag == "pre":
+            self.in_pre = True
+            self._emit("\n\n```\n")
+        elif tag == "code" and not self.in_pre:
+            self.in_code = True
+            self._emit("`")
+        elif tag in {"strong", "b"}:
+            self._emit("**")
+        elif tag in {"em", "i"}:
+            self._emit("*")
+        elif tag == "ul":
+            self.list_stack.append(("ul", 0))
+            self._emit("\n")
+        elif tag == "ol":
+            self.list_stack.append(("ol", 0))
+            self._emit("\n")
+        elif tag == "li":
+            indent = "  " * max(len(self.list_stack) - 1, 0)
+            if self.list_stack:
+                kind, count = self.list_stack[-1]
+                count += 1
+                self.list_stack[-1] = (kind, count)
+                prefix = f"{count}. " if kind == "ol" else "- "
+            else:
+                prefix = "- "
+            self._emit(f"\n{indent}{prefix}")
+        elif tag == "a":
+            href = self._resolve_url(attr_map.get("href", ""))
+            self.link_stack.append((href, []))
+        elif tag == "img":
+            alt = re.sub(r"\s+", " ", attr_map.get("alt", "")).strip()
+            src = self._resolve_url(attr_map.get("src", ""))
+            if alt and src:
+                self._emit(f"![{alt}]({src})")
+            elif alt:
+                self._emit(alt)
+        elif tag == "table":
+            self.in_table = True
+            self.table_rows = []
+        elif tag == "tr" and self.in_table:
+            self.current_row = []
+        elif tag in {"th", "td"} and self.current_row is not None:
+            self.current_cell = []
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if self.drop_depth > 0:
+            if tag in self.drop_tags:
+                self.drop_depth -= 1
+            return
+
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6", "p", "section", "article", "main", "header"}:
+            self._emit("\n\n")
+        elif tag == "blockquote":
+            self.in_blockquote = False
+            self._emit("\n\n")
+        elif tag == "pre":
+            self.in_pre = False
+            self._emit("\n```\n\n")
+        elif tag == "code" and not self.in_pre and self.in_code:
+            self.in_code = False
+            self._emit("`")
+        elif tag in {"strong", "b"}:
+            self._emit("**")
+        elif tag in {"em", "i"}:
+            self._emit("*")
+        elif tag in {"ul", "ol"}:
+            if self.list_stack:
+                self.list_stack.pop()
+            self._emit("\n\n")
+        elif tag == "a" and self.link_stack:
+            href, text_parts = self.link_stack.pop()
+            label = re.sub(r"\s+", " ", "".join(text_parts)).strip()
+            if label and href:
+                self._emit(f"[{label}]({href})")
+            elif label:
+                self._emit(label)
+        elif tag in {"th", "td"} and self.current_row is not None and self.current_cell is not None:
+            cell_text = re.sub(r"\s+", " ", "".join(self.current_cell)).strip().replace("|", "\\|")
+            self.current_row.append(cell_text)
+            self.current_cell = None
+        elif tag == "tr" and self.in_table and self.current_row is not None:
+            if any(cell for cell in self.current_row):
+                self.table_rows.append(self.current_row)
+            self.current_row = None
+        elif tag == "table" and self.in_table:
+            self.in_table = False
+            if self.table_rows:
+                width = max(len(r) for r in self.table_rows)
+                padded = [r + [""] * (width - len(r)) for r in self.table_rows]
+                lines = [
+                    "| " + " | ".join(padded[0]) + " |",
+                    "| " + " | ".join(["---"] * width) + " |",
+                ]
+                for row in padded[1:]:
+                    lines.append("| " + " | ".join(row) + " |")
+                self._emit("\n\n" + "\n".join(lines) + "\n\n")
+            self.table_rows = []
+
+    def handle_data(self, data: str) -> None:
+        if self.drop_depth > 0:
+            return
+        if self.in_pre:
+            self._emit(data)
+            return
+        collapsed = re.sub(r"[ \t\r\n]+", " ", data)
+        if collapsed == " " and (not self.parts or self.parts[-1].endswith((" ", "\n"))):
+            return
+        self._emit(collapsed)
+
+    def get_markdown(self) -> str:
+        raw = "".join(self.parts)
+        lines = [line.rstrip() for line in raw.splitlines()]
+        cleaned = "\n".join(lines)
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+        return cleaned
+
+
+def convert_with_stdlib(raw_html: str, *, base_url: str = "", keep_chrome: bool = False) -> str:
+    """Convert HTML string to clean Markdown using Python's stdlib HTMLParser."""
+    parser = _HTMLToMarkdownParser(base_url=base_url, keep_chrome=keep_chrome)
+    parser.feed(raw_html)
+    parser.close()
+    return parser.get_markdown()
+
+
+def convert_with_external(engine: str, raw_html: str) -> str | None:
+    """Invoke a locally installed ready-made CLI converter if present on PATH."""
+    binary = shutil.which(engine)
+    if not binary:
+        return None
+
+    if engine == "trafilatura":
+        proc = subprocess.run(
+            [binary, "--output-format", "markdown"],
+            input=raw_html,
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
+
+    if engine == "markitdown":
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".html", encoding="utf-8") as tmp:
+            tmp.write(raw_html)
+            tmp.flush()
+            proc = subprocess.run(
+                [binary, tmp.name],
+                text=True,
+                capture_output=True,
+                timeout=20,
+            )
+        return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
+
+    if engine == "pandoc":
+        proc = subprocess.run(
+            [binary, "-f", "html", "-t", "gfm", "--wrap=none"],
+            input=raw_html,
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
+
+    return None
+
+
+def convert_html(
+    raw_html: str,
+    *,
+    engine: str = "auto",
+    base_url: str = "",
+    keep_chrome: bool = False,
+    include_json_ld: bool = False,
+    max_chars: int = 0,
+) -> tuple[str, list[str], str]:
+    """Convert HTML to Markdown and return (markdown, diagnostic_hints, engine_used)."""
+    hints = inspect_raw_html(raw_html)
+    json_ld_blocks = extract_json_ld(raw_html) if include_json_ld else []
+
+    markdown = ""
+    engine_used = "stdlib"
+
+    if engine == "auto":
+        for candidate in ("trafilatura", "markitdown"):
+            output = convert_with_external(candidate, raw_html)
+            if output:
+                markdown = output
+                engine_used = candidate
+                break
+        if not markdown:
+            markdown = convert_with_stdlib(raw_html, base_url=base_url, keep_chrome=keep_chrome)
+    elif engine == "stdlib":
+        markdown = convert_with_stdlib(raw_html, base_url=base_url, keep_chrome=keep_chrome)
+    else:
+        output = convert_with_external(engine, raw_html)
+        if output is None:
+            raise RuntimeError(f"Requested converter engine '{engine}' is unavailable or returned empty output.")
+        markdown = output
+        engine_used = engine
+
+    sections: list[str] = []
+    if json_ld_blocks:
+        joined = "\n\n".join(f"```json\n{block}\n```" for block in json_ld_blocks)
+        sections.append(f"## Embedded JSON-LD\n\n{joined}")
+    if markdown:
+        sections.append(markdown)
+
+    result = "\n\n".join(sections).strip()
+    if max_chars > 0 and len(result) > max_chars:
+        result = result[:max_chars].rstrip() + "\n\n...[truncated]"
+
+    return (result + "\n" if result else ""), hints, engine_used
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Convert HTML from stdin or a file into clean Markdown for HTTP harvesters."
+    )
+    parser.add_argument("input", nargs="?", default="-", help="HTML file path or '-' for stdin")
+    parser.add_argument("--base-url", default="", help="Base URL for resolving relative links")
+    parser.add_argument(
+        "--engine",
+        choices=("auto", "stdlib", "trafilatura", "markitdown", "pandoc"),
+        default="auto",
+        help="Conversion engine (default: auto -> local trafilatura/markitdown if on PATH, else stdlib)",
+    )
+    parser.add_argument(
+        "--keep-chrome",
+        action="store_true",
+        help="Keep <nav> and <footer> elements in stdlib mode",
+    )
+    parser.add_argument(
+        "--json-ld",
+        action="store_true",
+        help="Extract <script type='application/ld+json'> blocks before stripping scripts",
+    )
+    parser.add_argument(
+        "--max-chars",
+        type=int,
+        default=0,
+        help="Optional output character cap (0 = unlimited)",
+    )
+    args = parser.parse_args()
+
+    if args.input == "-":
+        raw_html = sys.stdin.read()
+    else:
+        raw_html = Path(args.input).read_text(encoding="utf-8", errors="replace")
+
+    try:
+        markdown, hints, _ = convert_html(
+            raw_html,
+            engine=args.engine,
+            base_url=args.base_url,
+            keep_chrome=args.keep_chrome,
+            include_json_ld=args.json_ld,
+            max_chars=args.max_chars,
+        )
+    except RuntimeError as exc:
+        print(f"[html_to_md] error: {exc}", file=sys.stderr)
+        return 1
+
+    for hint in hints:
+        print(f"[html_to_md] hint: {hint}", file=sys.stderr)
+
+    sys.stdout.write(markdown)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

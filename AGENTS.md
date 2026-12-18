@@ -40,6 +40,7 @@ You are operating in a harness-agnostic multi-agent web harvesting workspace: **
   - Scraping wave playbook: `.agent/skills/agentic-scraping/SKILL.md`
   - Role prompts: `.agent/prompts/orchestrator.md`, `.agent/prompts/scouter.md`, `.agent/prompts/worker-browser.md`, `.agent/prompts/worker-http.md`, `.agent/prompts/curator.md`
   - MCP queue server: `scripts/harvester_mcp.py`
+  - HTML-to-Markdown helper: `scripts/html_to_md.py`
   - Output contract: `schemas/output.schema.json`
   - Architectural decisions: `docs/adr/decisions.md`
   - Platform/runtime gotchas (when present): `.agent/knowledge/<card>.md`

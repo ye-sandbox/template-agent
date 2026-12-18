@@ -48,7 +48,7 @@ Before launching Wave 1:
 
 ### Step 2: Harvesting Phase (Atomic Queue Consumption)
 - Check `claimable_domains` and `pending_by_tier` in `queue_status()`. Never dispatch more workers than `min(max_workers_per_wave, claimable_domains)`, preventing `empty_claim` waste.
-- Drain `http` / `auto` items with `worker-http.md` first; if running `worker-browser.md` concurrently, pass `tier="browser_only"` so browser workers do not consume cheap `auto` items.
+- Drain `http` / `auto` items with `worker-http.md` first (piping SSR HTML through `scripts/html_to_md.py --base-url "$URL" --json-ld` or local `trafilatura`/`markitdown` after checking for SPA/anti-bot markers); if running `worker-browser.md` concurrently, pass `tier="browser_only"` so browser workers do not consume cheap `auto` items.
 - When `worker-http.md` encounters an empty JS shell, release with `status: "needs_browser"` (automatically flips `tier_hint` to `'browser'`).
 - When `worker-browser.md` uses `agent-browser`:
   - Derive `--session "harvester-${WORKER_ID}"`, keep `TMPDIR=/tmp`, use `snapshot -i -c` + `batch --bail`.

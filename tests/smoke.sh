@@ -22,6 +22,7 @@ REQUIRED_FILES=(
   ".agent/prompts/worker-http.md"
   ".agent/prompts/curator.md"
   "scripts/harvester_mcp.py"
+  "scripts/html_to_md.py"
   "schemas/output.schema.json"
   "docs/adr/decisions.md"
   ".env.example"
@@ -47,7 +48,7 @@ done
 echo "🔍 Validating JSON syntax and MCP queue/telemetry server..."
 if command -v python3 >/dev/null 2>&1; then
   python3 -m json.tool "schemas/output.schema.json" >/dev/null
-  python3 -m py_compile "scripts/harvester_mcp.py"
+  python3 -m py_compile "scripts/harvester_mcp.py" "scripts/html_to_md.py"
   python3 - "$ROOT_DIR" <<'PY'
 import csv
 import json
@@ -265,6 +266,32 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
     assert metrics["data_completeness"]["name"]["fill_rate_pct"] == 100.0, metrics["data_completeness"]
     assert metrics["data_completeness"]["phone"]["fill_rate_pct"] == 0.0, metrics["data_completeness"]
     assert (tmp_path / "out.jsonl").exists() and (tmp_path / "report.md").exists()
+
+    # Verify HTML-to-Markdown helper CLI (JSON-LD, relative link resolution, chrome stripping, SPA hint)
+    sample_html = (
+        '<html><head><script type="application/ld+json">{"@type":"Organization","name":"Clinic Alpha"}</script></head>'
+        '<body><nav><a href="/nav">Skip</a></nav><main><h1>Dir</h1><p><a href="/p/1">Item 1</a></p>'
+        '<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table></main></body></html>'
+    )
+    md_proc = subprocess.run(
+        [sys.executable, str(root / "scripts" / "html_to_md.py"), "--engine", "stdlib", "--base-url", "https://example.com/dir/", "--json-ld"],
+        input=sample_html,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert "## Embedded JSON-LD" in md_proc.stdout and '"Clinic Alpha"' in md_proc.stdout, md_proc.stdout
+    assert "[Item 1](https://example.com/p/1)" in md_proc.stdout, md_proc.stdout
+    assert "| A | B |" in md_proc.stdout and "Skip" not in md_proc.stdout, md_proc.stdout
+
+    spa_proc = subprocess.run(
+        [sys.executable, str(root / "scripts" / "html_to_md.py"), "--engine", "stdlib"],
+        input='<html><body><div id="__next"></div><script src="/app.js"></script></body></html>',
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert "empty_js_shell" in spa_proc.stderr, spa_proc.stderr
 PY
 elif command -v jq >/dev/null 2>&1; then
   jq empty "schemas/output.schema.json"
