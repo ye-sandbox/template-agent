@@ -75,6 +75,7 @@
 | `[11.4]` | Add Before/After comparison workflow to `doop-canvas` skill | `7bcb7c3` (greenfield), `1c1e4bd` (brownfield) | 2026-11-28 |
 | `[12.1]` | YAGNI pruning & starter baseline simplification | `f209ed3`, `a0b2e09`, `2ea48e8`, `aa2111b`, `09cfb17` (main), `f9be7c4` (greenfield), `87c70b0` (brownfield), `002732c` (blackbox), `e03946a` (infra), `8855814` (baremetal) | 2026-12-03 |
 | `[13.1]` | YAGNI Wave 2: prune speculative docs, pre-seeded knowledge cards, and slim starter ADR stubs | `668285a`, `a1e6b1d`, `55e8083`, `edf5db9` (main), `13fb336` (greenfield), `8defd05` (brownfield), `5151aa6` (blackbox), `8c2e745` (infra), `4325f2a` (baremetal) | 2026-12-08 |
+| `[14.1]` | Add Harvester Multi-Agent Scraping Starter Branch | `62bd627` (harvester), `37d0803`, `f790258` (main) | 2026-12-18 |
 
 ---
 
