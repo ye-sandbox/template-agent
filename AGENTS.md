@@ -38,7 +38,7 @@ You are operating in a harness-agnostic multi-agent web harvesting workspace: **
   - Scope & stop criteria: `.agent/SCOPE.md`
   - Tool selection & harness mapping: `.agent/TOOLS.md`
   - Scraping wave playbook: `.agent/skills/agentic-scraping/SKILL.md`
-  - Role prompts: `.agent/prompts/orchestrator.md`, `.agent/prompts/scouter.md`, `.agent/prompts/worker-browser.md`, `.agent/prompts/worker-http.md`
+  - Role prompts: `.agent/prompts/orchestrator.md`, `.agent/prompts/scouter.md`, `.agent/prompts/worker-browser.md`, `.agent/prompts/worker-http.md`, `.agent/prompts/curator.md`
   - MCP queue server: `scripts/harvester_mcp.py`
   - Output contract: `schemas/output.schema.json`
   - Architectural decisions: `docs/adr/decisions.md`
@@ -85,8 +85,11 @@ Format: `[Epic].[Sequence]` with two-digit epics. Maintain **one** active task i
 
 ## 7. Harness-Agnostic Orchestration & Validation
 
-- **Role Separation (Scouters vs. Harvesters):** When seed URLs are unknown (`queue.pending == 0`), run **Scouters** (`.agent/prompts/scouter.md`) first to discover and enqueue candidate URLs via `queue_enqueue` until `scout_target_queue_size` is reached; then dispatch **Harvesters** (`worker-http.md` / `worker-browser.md`) to claim, extract, submit, and release items atomically via `scripts/harvester_mcp.py`.
-- **Model Tiering:** Run the Orchestrator on an intermediate reasoning model and Scouters/Harvesters on a fast/low-cost model (e.g., Haiku/Luna). Keep queue/result state in SQLite (`data/harvester.db`) via the MCP server outside LLM memory.
+- **Role Separation (Scouters, Harvesters, Curator):**
+  1. **Phase 1 (Scouters — `.agent/prompts/scouter.md`):** Discover and enqueue candidate URLs via `queue_enqueue` until `scout_target_queue_size` is reached.
+  2. **Phase 2 (Harvesters — `worker-http.md` / `worker-browser.md`):** Claim (`1 task` per worker invocation), extract, submit, and release items atomically via `scripts/harvester_mcp.py`.
+  3. **Phase 3 (Curator — `.agent/prompts/curator.md`):** After `export_report` materializes `data/results.{jsonl,csv}`, `data/metrics.json`, and `data/report.md`, delegate cross-site entity deduplication (`data/curated.{jsonl,csv}`) and `data/summary.md` synthesis when `unique_results >= curator_volume_threshold`.
+- **Model Tiering:** Run the Orchestrator on an intermediate reasoning model and Scouters/Harvesters/Curator on fast/low-cost models (e.g., Haiku/Luna), escalating Curator to an intermediate model only for complex analytical synthesis. Keep queue/wave/metrics/result state in SQLite (`data/harvester.db`) via the MCP server outside LLM memory.
 - **Orchestrator Independence:** This template does not lock you to a single agent runtime. Use `.agent/prompts/*.md` and `scripts/harvester_mcp.py` with T3 Code, Codex, Antigravity, Maestri, or a custom Python/Node runner.
 - **Baseline smoke test:** `./tests/smoke.sh`
 

@@ -8,10 +8,10 @@
 
 | Tier | Tool / Mechanism | When to Use | Mandatory Guardrails |
 | :---: | :--- | :--- | :--- |
-| **1** | **Discovery / Scouter (`search_web` / sitemaps / `robots.txt`)** | Discovering candidate domains, places, or seed URLs inside `.agent/SCOPE.md`. | Scouters run first when `queue.pending` is empty; enqueue normalized candidates via `queue_enqueue`. |
+| **1** | **Discovery / Scouter (`search_web` / sitemaps / `robots.txt`)** | Discovering candidate domains, places, or seed URLs inside `.agent/SCOPE.md`. | Scouters run first when `queue.pending` is empty; enqueue normalized candidates via `queue_enqueue` and check `recent_queries` to avoid duplicate searches. |
 | **2** | **Lightweight HTTP (`curl` / `httpx` / `fetch`)** | Static HTML (SSR), RSS/XML sitemaps, PDFs, or clean public JSON APIs. | 10x faster and cheaper than Chromium; prefer whenever content exists in initial HTML or known XHR endpoints. |
 | **3** | **Semantic Browser (`agent-browser`)** | SPAs (React/Next/Vue), JS-rendered listings, interactive filters, pagination clicks, infinite scroll. | Isolated `--session "$SESSION"`; `snapshot -i -c` + `batch --bail` (no per-turn screenshots); `TMPDIR=/tmp`; mandatory `close`. |
-| **4** | **XHR Shortcut (`agent-browser network requests`)** | Heavy JS sites whose data arrives via background `Fetch/XHR` JSON calls. | Inspect `network requests --type xhr,fetch` once on page 1; if a clean public JSON API is revealed, downgrade remaining pages to Tier 2. |
+| **4** | **XHR Shortcut (`agent-browser network requests`)** | Heavy JS sites whose data arrives via background `Fetch/XHR` JSON calls. | Inspect `network requests --type xhr,fetch` once on page 1; if a clean public JSON API is revealed, call `queue_update_tier(domain=..., tier_hint="http", discovered_api=...)` to downgrade remaining pages to Tier 2. |
 
 ---
 
@@ -19,7 +19,7 @@
 
 ```bash
 export TMPDIR=/tmp
-SESSION="harvester-${TASK_ID}"
+SESSION="harvester-${WORKER_ID}"
 
 agent-browser --session "$SESSION" open "$START_URL"
 agent-browser --session "$SESSION" snapshot -i -c
@@ -39,18 +39,21 @@ agent-browser --session "$SESSION" close
 
 ---
 
-## 3. Queue & State Coordination (`scripts/harvester_mcp.py`)
+## 3. Queue, Telemetry & State Coordination (`scripts/harvester_mcp.py`)
 
 Parallel Scouters and Harvesters should NEVER edit shared JSONL files directly (race conditions and duplicate domain hits). Use the zero-dependency Python stdlib MCP stdio server [`scripts/harvester_mcp.py`](../scripts/harvester_mcp.py) backed by SQLite WAL (`data/harvester.db`):
 
 | MCP Tool | Primary Caller | Responsibility |
 | :--- | :--- | :--- |
-| `queue_enqueue` | Scouter / Orchestrator | Canonicalizes URLs, deduplicates, skips blocked domains, inserts `pending` items |
-| `queue_claim` | Harvester (`http` / `browser`) | Atomically claims 1 `pending` item with per-domain concurrency lock and lease TTL |
-| `results_submit` | Harvester | Validates records against `schemas/output.schema.json` and stores unique items |
-| `queue_release` | Harvester | Marks `done`, `partial`, `needs_browser`, `stalled`, `error`, or `blocked` (locks domain) |
-| `queue_status` | Orchestrator / Scouter | Returns compact counts, blocked domains, coverage, and `recommended_phase` |
-| `export_report` | Orchestrator | Exports `data/results.jsonl`, `data/results.json`, or `data/report.md` |
+| `wave_start` / `wave_finish` | Orchestrator | Persists wave number, phase, `workers_dispatched`, `new_results`, and `yield_pct` across sessions |
+| `queue_enqueue` | Scouter / Harvester / Orchestrator | Canonicalizes URLs, deduplicates, skips blocked domains, records `scout_queries`, inserts `pending` items |
+| `queue_update_tier` | Browser Harvester / Orchestrator | Downgrades pending domain URLs to `http` (recording `discovered_api`) when an XHR/JSON API is found |
+| `queue_claim` | Harvester (`http` / `browser` / `browser_only`) | Atomically claims 1 `pending` item with per-domain lock, lease TTL, and `empty_claim` telemetry |
+| `results_submit` | Harvester | Validates records against `schemas/output.schema.json` and stores unique items + rejection telemetry |
+| `queue_release` | Harvester | Releases lease, records `duration_ms` telemetry, handles `needs_browser` re-queue and `blocked` domain lock |
+| `queue_status` | Orchestrator / Scouter | Returns queue counts, `pending_by_tier`, `claimable_domains`, wave history, `recent_queries`, and `metrics_summary` |
+| `results_page` | Curator | Reads paginated extracted records (`include_raw_evidence=false` by default) to save tokens during curation |
+| `export_report` | Orchestrator | Exports `data/results.jsonl`, `data/results.json`, `data/results.csv`, `data/report.md`, and `data/metrics.json` |
 
 ### Registering the MCP Server (Any Harness)
 
@@ -67,7 +70,7 @@ Parallel Scouters and Harvesters should NEVER edit shared JSONL files directly (
 
 - **T3 Code:** Register via `t3_mcp_server_update` (command `python3`, args `["scripts/harvester_mcp.py", "--root", "."]`).
 - **Codex / Claude Code / Antigravity / Maestri:** Add the `harvester-queue` stdio entry above in the harness MCP configuration.
-- **No-MCP Fallback:** Workers fall back to task packets + `data/workers/<task_id>.jsonl` consolidated deterministically by the Orchestrator.
+- **No-MCP Fallback:** Harvesters fall back to explicit task packets + `data/workers/<worker_id>.jsonl` consolidated deterministically by the Orchestrator.
 
 ---
 
@@ -78,6 +81,7 @@ Parallel Scouters and Harvesters should NEVER edit shared JSONL files directly (
 | **Orchestrator (Intermediate Tier)** | Parent thread or workflow (`orchestrator.md`) | Main agent session (`orchestrator.md`) | Loop driver calling intermediate model API |
 | **Scouters (Discovery, Low-Cost)** | `delegate_task` / native subagent (`scouter.md`) | Subagents (`scouter.md`) | Discovery worker pool calling `queue_enqueue` |
 | **Harvesters (Extraction, Low-Cost)** | `delegate_task` / native subagent (`worker-*.md`) | Subagents (`spawn_agent` / `Agent` / `invoke_subagent`) | Worker pool (`asyncio.Semaphore` / `p-limit`) |
-| **Concurrency Cap** | Dispatch at most `3–5` browser workers per batch | Limit parallel browser subagents to `3–5` | Bounded semaphore (`max_concurrent_browsers`) |
+| **Curator (Post-Scraping, Low/Mid Tier)** | `delegate_task` / native subagent (`curator.md`) | Subagent (`curator.md`) | Post-processing step calling `results_page` + `metrics.json` |
+| **Concurrency Cap** | Dispatch at most `min(max_workers_per_wave, claimable_domains)` | Limit parallel browser subagents to `3–5` | Bounded semaphore (`max_concurrent_browsers`) |
 | **Persistent State** | `data/harvester.db` via `harvester-queue` MCP | Same SQLite MCP (or `data/workers/*.jsonl`) | Same SQLite DB or MCP stdio client |
 | **Session Cleanup** | Verify `agent-browser --session "$SESSION" close` after each batch | Teardown check after subagents return | `try / finally` closing `--session` in runner |

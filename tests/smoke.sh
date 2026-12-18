@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Harvester Smoke Test Runner
-# Asserts presence, schema validity, and MCP queue server E2E behavior.
+# Asserts presence, schema validity, and MCP queue/telemetry server E2E behavior.
 # ==============================================================================
 set -euo pipefail
 
@@ -20,6 +20,7 @@ REQUIRED_FILES=(
   ".agent/prompts/scouter.md"
   ".agent/prompts/worker-browser.md"
   ".agent/prompts/worker-http.md"
+  ".agent/prompts/curator.md"
   "scripts/harvester_mcp.py"
   "schemas/output.schema.json"
   "docs/adr/decisions.md"
@@ -43,11 +44,12 @@ for script in "tests/smoke.sh"; do
   }
 done
 
-echo "🔍 Validating JSON syntax and MCP queue server..."
+echo "🔍 Validating JSON syntax and MCP queue/telemetry server..."
 if command -v python3 >/dev/null 2>&1; then
   python3 -m json.tool "schemas/output.schema.json" >/dev/null
   python3 -m py_compile "scripts/harvester_mcp.py"
   python3 - "$ROOT_DIR" <<'PY'
+import csv
 import json
 import subprocess
 import sys
@@ -67,37 +69,67 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
-            "params": {
-                "name": "queue_enqueue",
-                "arguments": {
-                    "items": [
-                        {"url": "https://Example.com/dir/?utm_source=x&b=2&a=1", "tier_hint": "http"},
-                        {"url": "https://example.com/dir?a=1&b=2"},
-                        {"url": "https://example.com/other", "tier_hint": "http"},
-                    ]
-                },
-            },
+            "params": {"name": "wave_start", "arguments": {"phase": "harvest", "workers_dispatched": 2}},
         },
         {
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
-            "params": {"name": "queue_claim", "arguments": {"worker_id": "w1", "tier": "http"}},
+            "params": {
+                "name": "queue_enqueue",
+                "arguments": {
+                    "scouter_id": "s1",
+                    "wave_id": 1,
+                    "queries_run": ["clinics alpha"],
+                    "items": [
+                        {"url": "https://Example.com/dir/?utm_source=x&b=2&a=1", "source_query": "clinics alpha", "tier_hint": "auto"},
+                        {"url": "https://example.com/dir?a=1&b=2"},
+                        {"url": "https://example.com/other", "tier_hint": "browser"},
+                        {"url": "https://other.org/api/items", "tier_hint": "http"},
+                    ],
+                },
+            },
         },
         {
             "jsonrpc": "2.0",
             "id": 5,
             "method": "tools/call",
-            "params": {"name": "queue_claim", "arguments": {"worker_id": "w2", "tier": "http"}},
+            "params": {"name": "queue_claim", "arguments": {"worker_id": "wb_strict", "tier": "browser_only", "wave_id": 1}},
         },
         {
             "jsonrpc": "2.0",
             "id": 6,
             "method": "tools/call",
+            "params": {"name": "queue_release", "arguments": {"task_id": 3, "status": "done", "wave_id": 1, "discovered_api": "https://example.com/api.json"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {"name": "queue_claim", "arguments": {"worker_id": "wh1", "tier": "http", "wave_id": 1}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": {"name": "queue_claim", "arguments": {"worker_id": "wh2", "tier": "http", "wave_id": 1}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 80,
+            "method": "tools/call",
+            "params": {"name": "queue_claim", "arguments": {"worker_id": "wh_empty", "tier": "http", "wave_id": 1}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
             "params": {
                 "name": "results_submit",
                 "arguments": {
                     "task_id": 1,
+                    "wave_id": 1,
+                    "worker_id": "wh1",
                     "records": [
                         {
                             "id": "rec-1",
@@ -105,29 +137,79 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
                             "source_url": "https://example.com/dir?a=1&b=2",
                             "extracted_at": "2026-12-18T12:00:00Z",
                             "raw_evidence": "Clinic Alpha - Phone 555-0100",
-                            "data": {"name": "Clinic Alpha"},
-                        }
+                            "data": {"name": "Clinic Alpha", "phone": None},
+                        },
+                        {
+                            "id": "rec-bad",
+                            "domain": "example.com",
+                            "source_url": "https://example.com/bad",
+                            "extracted_at": "not-a-timestamp",
+                            "raw_evidence": "bad",
+                            "data": {},
+                        },
                     ],
                 },
             },
         },
         {
             "jsonrpc": "2.0",
-            "id": 7,
+            "id": 10,
             "method": "tools/call",
-            "params": {"name": "queue_release", "arguments": {"task_id": 1, "status": "done"}},
+            "params": {"name": "queue_release", "arguments": {"task_id": 1, "status": "needs_browser", "wave_id": 1}},
         },
         {
             "jsonrpc": "2.0",
-            "id": 8,
+            "id": 11,
+            "method": "tools/call",
+            "params": {"name": "queue_update_tier", "arguments": {"domain": "example.com", "tier_hint": "http", "discovered_api": "https://example.com/api.json"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 12,
+            "method": "tools/call",
+            "params": {"name": "queue_release", "arguments": {"task_id": 4, "status": "done", "wave_id": 1}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 13,
+            "method": "tools/call",
+            "params": {"name": "wave_finish", "arguments": {"wave_id": 1}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 14,
             "method": "tools/call",
             "params": {"name": "queue_status", "arguments": {}},
         },
         {
             "jsonrpc": "2.0",
-            "id": 9,
+            "id": 15,
+            "method": "tools/call",
+            "params": {"name": "results_page", "arguments": {"offset": 0, "limit": 10, "include_raw_evidence": False}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 16,
             "method": "tools/call",
             "params": {"name": "export_report", "arguments": {"format": "jsonl", "output_path": "out.jsonl"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 17,
+            "method": "tools/call",
+            "params": {"name": "export_report", "arguments": {"format": "csv", "output_path": "out.csv"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 18,
+            "method": "tools/call",
+            "params": {"name": "export_report", "arguments": {"format": "metrics", "output_path": "metrics.json"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 19,
+            "method": "tools/call",
+            "params": {"name": "export_report", "arguments": {"format": "markdown", "output_path": "report.md"}},
         },
     ]
     proc = subprocess.run(
@@ -139,18 +221,50 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
     )
     responses = {r["id"]: r["result"] for r in (json.loads(line) for line in proc.stdout.splitlines() if line.strip())}
     tool_names = {t["name"] for t in responses[2]["tools"]}
-    assert tool_names == {"queue_enqueue", "queue_claim", "results_submit", "queue_release", "queue_status", "export_report"}, tool_names
-    enq = json.loads(responses[3]["content"][0]["text"])
-    assert enq["enqueued"] == 2 and enq["duplicates"] == 1, enq
-    c1 = json.loads(responses[4]["content"][0]["text"])
-    c2 = json.loads(responses[5]["content"][0]["text"])
-    assert c1["claimed"] is True and c2["claimed"] is False, (c1, c2)  # domain lock active
-    sub = json.loads(responses[6]["content"][0]["text"])
-    assert sub["accepted"] == 1 and sub["total_valid"] == 1, sub
-    st = json.loads(responses[8]["content"][0]["text"])
-    assert st["queue"]["done"] == 1 and st["queue"]["pending"] == 1 and st["unique_results"] == 1, st
-    exp = json.loads(responses[9]["content"][0]["text"])
-    assert exp["exported_records"] == 1 and (tmp_path / "out.jsonl").exists(), exp
+    expected_tools = {
+        "wave_start",
+        "wave_finish",
+        "queue_enqueue",
+        "queue_update_tier",
+        "queue_claim",
+        "results_submit",
+        "queue_release",
+        "queue_status",
+        "results_page",
+        "export_report",
+    }
+    assert tool_names == expected_tools, tool_names
+    enq = json.loads(responses[4]["content"][0]["text"])
+    assert enq["enqueued"] == 3 and enq["duplicates"] == 1, enq
+    c_strict = json.loads(responses[5]["content"][0]["text"])
+    assert c_strict["claimed"] is True and c_strict["task"]["task_id"] == 3, c_strict
+    c1 = json.loads(responses[7]["content"][0]["text"])
+    c2 = json.loads(responses[8]["content"][0]["text"])
+    c_empty = json.loads(responses[80]["content"][0]["text"])
+    assert c1["claimed"] is True and c1["task"]["task_id"] == 1, c1
+    assert c2["claimed"] is True and c2["task"]["task_id"] == 4, c2  # different domain claimed
+    assert c_empty["claimed"] is False, c_empty
+    sub = json.loads(responses[9]["content"][0]["text"])
+    assert sub["accepted"] == 1 and len(sub["rejected"]) == 1 and sub["total_valid"] == 1, sub
+    upd = json.loads(responses[11]["content"][0]["text"])
+    assert upd["updated"] == 1, upd
+    wf = json.loads(responses[13]["content"][0]["text"])
+    assert wf["new_results"] == 1 and wf["yield_pct"] == 100.0, wf
+    st = json.loads(responses[14]["content"][0]["text"])
+    assert st["queue"]["done"] == 2 and st["queue"]["pending"] == 1, st
+    assert st["pending_by_tier"]["http"] == 1 and st["distinct_pending_domains"] == 1, st
+    assert st["waves"]["completed"] == 1 and st["recent_queries"] == ["clinics alpha"], st
+    page = json.loads(responses[15]["content"][0]["text"])
+    assert page["returned"] == 1 and "raw_evidence" not in page["records"][0], page
+    with (tmp_path / "out.csv").open(encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    assert len(rows) == 1 and rows[0]["data.name"] == "Clinic Alpha", rows
+    metrics = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["efficiency"]["needs_browser_count"] == 1 and metrics["efficiency"]["schema_rejections"] == 1, metrics["efficiency"]
+    assert metrics["efficiency"]["empty_claims"] == 1, metrics["efficiency"]
+    assert metrics["data_completeness"]["name"]["fill_rate_pct"] == 100.0, metrics["data_completeness"]
+    assert metrics["data_completeness"]["phone"]["fill_rate_pct"] == 0.0, metrics["data_completeness"]
+    assert (tmp_path / "out.jsonl").exists() and (tmp_path / "report.md").exists()
 PY
 elif command -v jq >/dev/null 2>&1; then
   jq empty "schemas/output.schema.json"

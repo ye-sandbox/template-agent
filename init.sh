@@ -95,9 +95,19 @@ rm -f "$TARGET_DIR/init.sh"
 cd "$TARGET_DIR"
 rm -rf .git
 
-# Generate pre-mvp README.md stub (replacing template documentation)
+# Generate pre-mvp README.md stub and substitute [PROJECT_NAME] in AGENTS.md
 PROJECT_NAME="$(basename "$(pwd)")"
 rm -f README.pt-br.md
+
+python3 - "$PROJECT_NAME" <<'PY' >/dev/null 2>&1 || true
+import sys
+from pathlib import Path
+
+name = sys.argv[1]
+agents = Path("AGENTS.md")
+if agents.exists():
+    agents.write_text(agents.read_text(encoding="utf-8").replace("[PROJECT_NAME]", name), encoding="utf-8")
+PY
 
 cat <<EOF > README.md
 # $PROJECT_NAME

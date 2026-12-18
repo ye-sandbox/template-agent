@@ -18,7 +18,8 @@
 | Contract | Producer | Consumer | Schema / Protocol | Notes |
 |---|---|---|---|---|
 | **Scope & Budget Caps** | Human / Lead | Orchestrator | [`.agent/SCOPE.md`](SCOPE.md) | Defines goals, `scout_target_queue_size`, and hard exhaustion caps |
-| **MCP Queue Coordination** | Scouters / Harvesters | SQLite WAL (`data/harvester.db`) | [`scripts/harvester_mcp.py`](../scripts/harvester_mcp.py) | Atomic `queue_enqueue`, `queue_claim` (domain lock + lease TTL), `results_submit`, `queue_release`, `queue_status`, `export_report` |
+| **MCP Queue & Telemetry** | Scouters / Harvesters / Curator | SQLite WAL (`data/harvester.db`) | [`scripts/harvester_mcp.py`](../scripts/harvester_mcp.py) | `wave_{start,finish}`, `queue_{enqueue,update_tier,claim,release,status}`, `results_{submit,page}`, `export_report` (`jsonl`/`json`/`csv`/`markdown`/`metrics`) |
+| **Post-Scraping Curation** | Curator (`.agent/prompts/curator.md`) | `data/curated.*` + `data/summary.md` | Cross-site entity key in `.agent/SCOPE.md` | Triggered when `unique_results >= curator_volume_threshold` to preserve Orchestrator context |
 | **Extracted Item Record** | Harvester Worker | `results_submit` / `export_report` | [`schemas/output.schema.json`](../schemas/output.schema.json) | Requires `source_url`, `extracted_at`, `raw_evidence` |
 
 ---
