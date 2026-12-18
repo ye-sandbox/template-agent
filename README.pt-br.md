@@ -1,6 +1,6 @@
 # Harvester Starter Kit
 
-Framework agnóstico de orquestrador para scraping multi-agente, combinando um Orquestrador intermediário com workers de baixo custo (`agent-browser` / HTTP), limites rígidos de exaustão e contrato JSON com evidência obrigatória.
+Framework agnóstico de orquestrador para scraping multi-agente, separando **Scouters** (descoberta de sites) e **Harvesters** (`agent-browser` / HTTP) coordenados por um **servidor MCP** zero-dependência em SQLite.
 
 **[English](README.md)** | **[Português (Brasil)](README.pt-br.md)**
 
@@ -14,10 +14,11 @@ Framework agnóstico de orquestrador para scraping multi-agente, combinando um O
 
 O starter `harvester` entrega uma base enxuta e independente de runtime (compatível com **T3 Code**, **Codex**, **Antigravity**, **Maestri** ou runners próprios em Python/Node) para coleta orientada a metas em múltiplos sites:
 
-- **Controle de Custo por Tier de Modelo:** Um Orquestrador (modelo intermediário) planeja ondas, controla orçamento e valida cobertura; workers leves (ex.: Luna / Haiku) executam extrações focadas por site/lugar.
+- **Separação Scouters vs. Harvesters:** Quando não há lista fechada de URLs, **Scouters** (`.agent/prompts/scouter.md`) buscam e enfileiram sites primeiro; depois **Harvesters** (`.agent/prompts/worker-{http,browser}.md`) consomem a fila atomicamente.
+- **Fila MCP Zero-Dependência (`scripts/harvester_mcp.py`):** Servidor MCP `stdio` em Python stdlib + SQLite WAL com `queue_enqueue`, `queue_claim` (lock por domínio + TTL), `results_submit` (validação de schema + dedup), `queue_release`, `queue_status` e `export_report`.
+- **Controle de Custo por Tier:** Um Orquestrador (modelo intermediário) planeja ondas, controla orçamento e valida cobertura; workers leves (ex.: Luna / Haiku) executam descoberta e extração focadas.
 - **Escada de Ferramentas (`.agent/TOOLS.md`):** Prioriza descoberta e HTTP leve antes de subir o `agent-browser` (`snapshot -i -c`, `diff snapshot`, `batch --bail` e atalho via XHR/Fetch).
-- **Limites Rígidos de Exaustão (`.agent/SCOPE.md`):** Evita loops infinitos com `max_waves`, `max_workers_per_wave`, `max_concurrent_browsers`, `max_steps_per_worker` e critério de retorno decrescente.
-- **Anti-Ban e Isolamento de Sessão:** Exige `--session` exclusivo por worker, `close` obrigatório, no máximo 1 worker de browser por domínio e circuit breaker imediato em CAPTCHAs ou `401`/`403`/`429` consecutivos.
+- **Limites Rígidos de Exaustão (`.agent/SCOPE.md`):** Evita loops infinitos com `scout_target_queue_size`, `max_waves`, `max_workers_per_wave`, `max_concurrent_browsers`, `max_steps_per_worker` e retorno decrescente.
 - **Contrato com Evidência (`schemas/output.schema.json`):** Todo item extraído exige `source_url`, `extracted_at` e `raw_evidence` observada.
 
 ## Arquitetura
@@ -25,13 +26,11 @@ O starter `harvester` entrega uma base enxuta e independente de runtime (compat�
 ```mermaid
 flowchart TD
     Scope[".agent/SCOPE.md + schemas/output.schema.json"] --> Orch["Orquestrador (Tier Intermediário)"]
-    Orch -->|"1. Particiona por domínio/alvo"| Frontier["data/frontier.jsonl"]
-    Frontier -->|"Estático / SSR / API"| HttpWorker["HTTP Worker (Tier Baixo Custo)"]
-    Frontier -->|"JS / SPA / Interativo"| BrowserWorker["Browser Worker (Tier Baixo Custo + agent-browser)"]
-    HttpWorker -->|"JSONL"| Validate["Validação de Schema e Dedup"]
-    BrowserWorker -->|"JSONL + close --session"| Validate
-    Validate --> Results["data/results.jsonl"]
-    Results -->|"Checa cobertura / Próxima onda ou Parar"| Orch
+    Orch -->|"Fase 1: Sem lista de URLs"| Scouters["Scouters (Descoberta — Baixo Custo)"]
+    Scouters -->|"queue_enqueue"| MCP["harvester-queue MCP (SQLite WAL + Lock de Domínio)"]
+    Orch -->|"Fase 2: Fila pronta"| Harvesters["Harvesters (Workers HTTP / agent-browser)"]
+    MCP <-->|"queue_claim / results_submit / queue_release"| Harvesters
+    MCP -->|"queue_status / export_report"| Orch
 ```
 
 ## Início Rápido

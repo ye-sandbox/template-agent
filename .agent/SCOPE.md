@@ -18,10 +18,12 @@ Never run open-ended loops without explicit termination bounds:
 - **Primary Quantitative Goal:** `[e.g., Collect >= 150 unique valid records]`
 - **Coverage Goal:** `[e.g., Cover >= 5 distinct categories or cities]`
 - **Hard Budget Caps:**
+  - `scout_target_queue_size`: `40` *(minimum queued URLs before switching from Scouters to Harvesters when seeds are not fixed)*
   - `max_waves`: `4`
   - `max_workers_per_wave`: `10`
   - `max_concurrent_browsers`: `3`
   - `max_steps_per_worker`: `20`
+  - `lease_seconds`: `300`
   - `min_new_yield_pct`: `5` *(stop early if 2 consecutive waves add < 5% new unique items)*
 - **Stop Condition:** Halt immediately when **Primary + Coverage goals** are satisfied, OR any **Hard Budget Cap** is reached, OR `min_new_yield_pct` triggers twice consecutively.
 

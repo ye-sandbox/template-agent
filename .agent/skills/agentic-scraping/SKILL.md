@@ -15,47 +15,49 @@ Before launching Wave 1:
 3. If browser extraction is needed, verify `agent-browser --version`, `agent-browser doctor`, and `TMPDIR` length (`<= 40` chars, e.g., `/tmp`).
 4. Ensure `data/` exists (`mkdir -p data`) and is gitignored.
 
-## 2. Wave Execution Lifecycle
+## 2. Two-Phase Execution Lifecycle (Scouters $\rightarrow$ Harvesters)
 
 ```text
-[SCOPE.md + frontier.jsonl]
+[.agent/SCOPE.md + queue_status()]
+         │
+         ├──► Phase 1 (when seeds unknown / queue.pending < scout_target_queue_size):
+         │      Dispatch Scouters (.agent/prompts/scouter.md)
+         │      └─► Search/discover sites -> queue_enqueue() until queue ready
          │
          ▼
-1. Orchestrator Plans Wave (partition by domain/place; pick HTTP vs Browser)
+         Phase 2 (consume queue via scripts/harvester_mcp.py):
+         Dispatch Bounded Harvesters (<= 3-5 browsers, <= 1 browser per domain)
+         │
+         ├──► queue_claim(worker_id, tier) -> atomic domain-locked lease
+         ├──► Extract (HTTP/XHR or isolated agent-browser --session)
+         ├──► results_submit(task_id, records) -> schema validation + dedup
+         ├──► queue_release(task_id, status) -> release lock / block domain
+         └──► Mandatory browser teardown: agent-browser --session "$SESSION" close
          │
          ▼
-2. Dispatch Bounded Workers (<= 3-5 browsers, <= 1 browser per domain)
-         │
-         ├──► Worker extracts -> appends data/workers/<task_id>.jsonl
-         └──► Mandatory teardown: agent-browser --session "$SESSION" close
-         │
-         ▼
-3. Deterministic Validation & Dedup -> merge valid items into data/results.jsonl
-         │
-         ▼
-4. Orchestrator Evaluates Goals & Budget -> Stop OR Plan Next Wave
+[Orchestrator inspects queue_status() -> Stop, Re-Scout, or Export Report]
 ```
 
-### Step 1: Partitioning & Frontier Management
-- Maintain `data/frontier.jsonl` as the external source of truth (`{"url":"...","domain":"...","status":"pending|running|done|blocked|stalled","task_id":"..."}`).
-- Never rely on an LLM's context window to remember visited URLs.
-- Partition tasks by **domain** or **location/category**, assigning at most **1 concurrent browser worker per domain**.
+### Step 1: Scouting Phase (When Sites Are Unknown)
+- Check `queue_status()`. If `queue.pending == 0` and no fixed seed list was supplied in `.agent/SCOPE.md`, dispatch Scouters first.
+- Scouters discover candidate domains/directories via search/sitemaps and populate the queue via `queue_enqueue` until `queue.pending >= scout_target_queue_size`.
+- Never mix full data extraction into Scouters unless explicitly requested; keep discovery fast and cheap.
 
-### Step 2: Worker Execution Rules
-- Start with Tier 2 (HTTP/fetch) whenever the page is static SSR or an API endpoint is known.
+### Step 2: Harvesting Phase (Atomic Queue Consumption)
+- Harvesters pull work exclusively via `queue_claim(worker_id, tier)` (or task packets in No-MCP mode), which guarantees **at most 1 running worker per domain** and automatic lease recovery if a worker crashes.
+- Start with Tier 2 (HTTP/fetch) whenever `tier_hint` is `http` or `auto`; if an empty JS shell is detected, release with `status: "needs_browser"` so a browser worker claims it.
 - When using `agent-browser`:
   - Always derive a unique `--session "harvester-${TASK_ID}"`.
   - Use `snapshot -i -c`, `diff snapshot -i -c`, and `batch ... --bail`.
   - Avoid screenshots during extraction (expensive in vision tokens and slow).
   - Run `network requests --type xhr,fetch` once on the first listing page; if a clean public JSON API exists, switch remaining pagination to HTTP.
-- Append extracted records incrementally to `data/workers/${TASK_ID}.jsonl` so partial progress survives turn-limit stops.
+- Submit records incrementally via `results_submit(task_id, records)` so partial progress is validated and persisted before turn-limit stops.
 
-### Step 3: Validation, Deduplication & Teardown
+### Step 3: Release, Teardown & Consolidation
 After workers finish a wave:
-1. Sweep any leftover worker sessions (`agent-browser --session "$SESSION" close || true`).
-2. Validate every line in `data/workers/*.jsonl` against `schemas/output.schema.json`. Discard/quarantine malformed entries without inventing missing fields.
-3. Deduplicate by the unique key declared in `.agent/SCOPE.md` before appending to `data/results.jsonl`.
-4. Update `data/frontier.jsonl` statuses (`done`, `blocked`, `stalled`).
+1. Ensure every worker released its task (`queue_release`) and sweep any leftover browser sessions (`agent-browser --session "$SESSION" close || true`).
+2. Call `queue_status()` to check `unique_results`, `blocked_domains`, and `recommended_phase`.
+3. If goals are not met and `queue.pending == 0`, dispatch a new Scouter wave (if budget remains). Otherwise call `export_report(format="jsonl")` and `export_report(format="markdown")`.
 
 ### Step 4: Stop Criteria Evaluation
 Halt immediately when any condition holds:

@@ -10,7 +10,7 @@ You are operating in a harness-agnostic multi-agent web harvesting workspace: **
   - All file mutations (creates, edits, deletes) MUST be contained within this project repository by default.
   - Editing files in other repositories is prohibited unless the agent first requests and receives **explicit human permission**, clearly explaining what will be done (target repository, affected files, and rationale).
   - Writing to arbitrary paths outside the project or touching/inspecting host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) is strictly forbidden.
-- **MUTABLE PATHS:** `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `.agent/ARCHIVE.md`, `.agent/prompts/**`, `schemas/**`, `data/**` (gitignored), `docs/adr/decisions.md`, `AGENTS.md`, helper scripts/validators.
+- **MUTABLE PATHS:** `.agent/SCOPE.md`, `.agent/TOOLS.md`, `.agent/TASK.md`, `.agent/NOTES.md`, `.agent/ARCHIVE.md`, `.agent/prompts/**`, `scripts/**`, `schemas/**`, `data/**` (gitignored), `docs/adr/decisions.md`, `AGENTS.md`, helper validators.
 - **IMMUTABLE PATHS:** `.env`, live cookies/session tokens, `*.har`/`*.pcap` dumps, host dotfiles (`~/.ssh`, `~/.aws`), live target infrastructure (never flood).
 - **FORBIDDEN ACTIONS:**
   - `[P0]` MUST NOT share the default global `agent-browser` session across workers; ALWAYS isolate with `--session "$SESSION"` and run `agent-browser --session "$SESSION" close` before exiting.
@@ -38,7 +38,8 @@ You are operating in a harness-agnostic multi-agent web harvesting workspace: **
   - Scope & stop criteria: `.agent/SCOPE.md`
   - Tool selection & harness mapping: `.agent/TOOLS.md`
   - Scraping wave playbook: `.agent/skills/agentic-scraping/SKILL.md`
-  - Role prompts: `.agent/prompts/orchestrator.md`, `.agent/prompts/worker-browser.md`, `.agent/prompts/worker-http.md`
+  - Role prompts: `.agent/prompts/orchestrator.md`, `.agent/prompts/scouter.md`, `.agent/prompts/worker-browser.md`, `.agent/prompts/worker-http.md`
+  - MCP queue server: `scripts/harvester_mcp.py`
   - Output contract: `schemas/output.schema.json`
   - Architectural decisions: `docs/adr/decisions.md`
   - Platform/runtime gotchas (when present): `.agent/knowledge/<card>.md`
@@ -84,8 +85,9 @@ Format: `[Epic].[Sequence]` with two-digit epics. Maintain **one** active task i
 
 ## 7. Harness-Agnostic Orchestration & Validation
 
-- **Model Tiering:** Run the Orchestrator on an intermediate reasoning model and Workers on a fast/low-cost model (e.g., Haiku/Luna). Keep state (`data/frontier.jsonl`, `data/results.jsonl`) on disk outside LLM memory.
-- **Orchestrator Independence:** This template does not lock you to a single agent runtime. Use `.agent/prompts/*.md` with T3 Code, Codex, Antigravity, Maestri, or a custom Python/Node runner.
+- **Role Separation (Scouters vs. Harvesters):** When seed URLs are unknown (`queue.pending == 0`), run **Scouters** (`.agent/prompts/scouter.md`) first to discover and enqueue candidate URLs via `queue_enqueue` until `scout_target_queue_size` is reached; then dispatch **Harvesters** (`worker-http.md` / `worker-browser.md`) to claim, extract, submit, and release items atomically via `scripts/harvester_mcp.py`.
+- **Model Tiering:** Run the Orchestrator on an intermediate reasoning model and Scouters/Harvesters on a fast/low-cost model (e.g., Haiku/Luna). Keep queue/result state in SQLite (`data/harvester.db`) via the MCP server outside LLM memory.
+- **Orchestrator Independence:** This template does not lock you to a single agent runtime. Use `.agent/prompts/*.md` and `scripts/harvester_mcp.py` with T3 Code, Codex, Antigravity, Maestri, or a custom Python/Node runner.
 - **Baseline smoke test:** `./tests/smoke.sh`
 
 ## 8. Git & Commit Standards

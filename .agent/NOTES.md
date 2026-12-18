@@ -17,10 +17,9 @@
 
 | Contract | Producer | Consumer | Schema / Protocol | Notes |
 |---|---|---|---|---|
-| **Scope & Budget Caps** | Human / Lead | Orchestrator | [`.agent/SCOPE.md`](SCOPE.md) | Defines goals, allowed sources, and hard exhaustion caps |
-| **Worker Task Packet** | Orchestrator | Browser / HTTP Worker | [`.agent/prompts/orchestrator.md`](prompts/orchestrator.md) | `task_id`, `session_id`, `start_url`, `goal`, `max_steps`, `output_file` |
-| **Extracted Item Record** | Worker | Validator / `data/results.jsonl` | [`schemas/output.schema.json`](../schemas/output.schema.json) | Requires `source_url`, `extracted_at`, `raw_evidence` |
-| **Frontier State** | Orchestrator / Runner | Next Wave | `data/frontier.jsonl` (gitignored) | Tracks `pending \| running \| done \| blocked \| stalled` targets |
+| **Scope & Budget Caps** | Human / Lead | Orchestrator | [`.agent/SCOPE.md`](SCOPE.md) | Defines goals, `scout_target_queue_size`, and hard exhaustion caps |
+| **MCP Queue Coordination** | Scouters / Harvesters | SQLite WAL (`data/harvester.db`) | [`scripts/harvester_mcp.py`](../scripts/harvester_mcp.py) | Atomic `queue_enqueue`, `queue_claim` (domain lock + lease TTL), `results_submit`, `queue_release`, `queue_status`, `export_report` |
+| **Extracted Item Record** | Harvester Worker | `results_submit` / `export_report` | [`schemas/output.schema.json`](../schemas/output.schema.json) | Requires `source_url`, `extracted_at`, `raw_evidence` |
 
 ---
 
