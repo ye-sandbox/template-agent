@@ -2,14 +2,14 @@ name: CI & Template Validation
 
 on:
   push:
-    branches: [ main, greenfield, brownfield, blackbox, infra, baremetal ]
+    branches: [ main, greenfield, brownfield, blackbox, harvester, infra, baremetal ]
   pull_request:
-    branches: [ main, greenfield, brownfield, blackbox, infra, baremetal ]
+    branches: [ main, greenfield, brownfield, blackbox, harvester, infra, baremetal ]
   workflow_dispatch:
 
 jobs:
   test-installers:
-    name: Test Greenfield, Brownfield, Blackbox, Infra & Baremetal Starters (${{ matrix.os }})
+    name: Test Greenfield, Brownfield, Blackbox, Harvester, Infra & Baremetal Starters (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -25,7 +25,7 @@ jobs:
         run: |
           git config --global user.name "GitHub Action"
           git config --global user.email "action@github.com"
-          for branch in greenfield brownfield blackbox infra baremetal; do
+          for branch in greenfield brownfield blackbox harvester infra baremetal; do
             git branch --track "$branch" "origin/$branch" 2>/dev/null || true
           done
 
@@ -44,7 +44,7 @@ jobs:
           .github/scripts/test-all-starters.sh
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
             echo "### 🚀 Starter Validation Suite Passed" >> "$GITHUB_STEP_SUMMARY"
-            echo "All 5 starters (greenfield, brownfield, blackbox, infra, baremetal) passed scaffolding, drift, and E2E smoke tests on \`${{ matrix.os }}\`." >> "$GITHUB_STEP_SUMMARY"
+            echo "All 6 starters (greenfield, brownfield, blackbox, harvester, infra, baremetal) passed scaffolding, drift, and E2E smoke tests on \`${{ matrix.os }}\`." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   lint-markdown:

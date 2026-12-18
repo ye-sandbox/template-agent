@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assert scaffolding + core domain contracts on a generated starter.
-# Usage: assert-starter-contracts.sh <greenfield|greenfield-ecosystem|brownfield|brownfield-stealth|blackbox|infra|baremetal> <dir>
+# Usage: assert-starter-contracts.sh <greenfield|greenfield-ecosystem|brownfield|brownfield-stealth|blackbox|harvester|infra|baremetal> <dir>
 set -euo pipefail
 
 KIND="${1:-}"
@@ -30,7 +30,7 @@ need_absent() {
 
 need_grep() {
   local file="$1" pattern="$2" flags="${3:--qE}"
-  grep $flags "$pattern" "$ROOT/$file" >/dev/null || fail "expected /$pattern/ in $file"
+  grep $flags -- "$pattern" "$ROOT/$file" >/dev/null || fail "expected /$pattern/ in $file"
 }
 
 need_one_commit() {
@@ -185,6 +185,44 @@ assert_blackbox() {
   fi
 }
 
+assert_harvester() {
+  assert_core_governance
+  need_file .agent/SCOPE.md
+  need_file .agent/TOOLS.md
+  need_file .agent/skills/agentic-scraping/SKILL.md
+  need_file .agent/prompts/orchestrator.md
+  need_file .agent/prompts/worker-browser.md
+  need_file .agent/prompts/worker-http.md
+  need_file schemas/output.schema.json
+  need_grep .agent/TASK.md '### \[00\.1\] Define Scraping Scope, Output Schema, and Tool Readiness' -qE
+  need_absent package.json
+  need_absent tests/smoke.test.js
+  need_file tests/smoke.sh
+  [ -x "$ROOT/tests/smoke.sh" ] || fail "tests/smoke.sh is not executable"
+  need_file .env.example
+  if grep -qE '^(LLM_BASE_URL|LLM_MODEL_FAST|LLM_MODEL_DEEP)=' "$ROOT/.env.example"; then
+    fail "speculative LLM_* variables leaked into .env.example"
+  fi
+  need_file .gitignore
+  need_dir .git
+  need_absent init.sh
+  need_one_commit
+  assert_product_readme
+  need_grep AGENTS.md 'git push' -qiF
+  need_grep AGENTS.md 'agent-browser --session' -qF
+  need_grep AGENTS.md './tests/smoke.sh' -qF
+  ( cd "$ROOT" && ./tests/smoke.sh ) || fail "smoke test failed via ./tests/smoke.sh in $ROOT"
+  need_grep .gitignore '.env' -qF
+  need_grep .gitignore '!.env.example' -qF
+  need_grep .gitignore '.agent/scratch/' -qF
+  need_grep .gitignore '.worktrees/' -qF
+  need_grep .gitignore 'data/' -qF
+  need_grep .gitignore '*.har' -qF
+  need_grep .gitignore 'cookies.txt' -qF
+  need_grep .agent/SCOPE.md 'max_waves' -qF
+  need_grep .agent/prompts/worker-browser.md 'close' -qF
+}
+
 assert_infra() {
   assert_core_governance
   need_file .agent/SERVICES.md
@@ -271,6 +309,7 @@ case "$KIND" in
   brownfield) assert_brownfield ;;
   brownfield-stealth) assert_brownfield_stealth ;;
   blackbox) assert_blackbox ;;
+  harvester) assert_harvester ;;
   infra) assert_infra ;;
   baremetal) assert_baremetal ;;
   *)

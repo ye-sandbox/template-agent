@@ -6,7 +6,7 @@ TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/branch-drift-test.XXXXXX")"
 trap 'rm -rf "$TEST_ROOT"' EXIT INT TERM
 
 git init --quiet "$TEST_ROOT/repo"
-for branch in main greenfield brownfield blackbox infra baremetal; do
+for branch in main greenfield brownfield blackbox harvester infra baremetal; do
   source_ref=""
   for candidate in "refs/heads/$branch" "refs/remotes/origin/$branch"; do
     if git -C "$SOURCE_ROOT" rev-parse --verify "$candidate" >/dev/null 2>&1; then

@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-STARTER_BRANCHES=("greenfield" "brownfield" "blackbox" "infra" "baremetal")
+STARTER_BRANCHES=("greenfield" "brownfield" "blackbox" "harvester" "infra" "baremetal")
 ALL_BRANCHES=("main" "${STARTER_BRANCHES[@]}")
 
 resolve_ref() {
@@ -85,7 +85,7 @@ done
 echo "🔍 Verifying CLI flags and usage standardization across installers..."
 
 # 4a. Starters with init.sh
-INIT_BRANCHES=("greenfield" "blackbox" "infra" "baremetal")
+INIT_BRANCHES=("greenfield" "blackbox" "harvester" "infra" "baremetal")
 for branch in "${INIT_BRANCHES[@]}"; do
   ref="$(resolve_ref "$branch")"
   init_content="$(git show "$ref:init.sh" 2>/dev/null || true)"

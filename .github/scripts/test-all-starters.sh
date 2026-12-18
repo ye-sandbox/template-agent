@@ -2,10 +2,10 @@
 # ==============================================================================
 # Unified Starter Test Runner Script
 # Executes hermetic scaffolding, idempotent reinstallations, and contract
-# assertions for all 5 starter templates locally or in CI.
+# assertions for all 6 starter templates locally or in CI.
 #
 # Usage:
-#   .github/scripts/test-all-starters.sh [all|drift|greenfield|brownfield|blackbox|infra|baremetal]
+#   .github/scripts/test-all-starters.sh [all|drift|greenfield|brownfield|blackbox|harvester|infra|baremetal]
 # ==============================================================================
 set -euo pipefail
 
@@ -182,6 +182,28 @@ test_blackbox() {
   log_success "Blackbox starter passed all assertions"
 }
 
+test_harvester() {
+  log_info "Testing Harvester starter scaffolding & contracts..."
+  local target_dir="$TMP_BASE/harvester"
+  local force_dir="$TMP_BASE/harvester-force"
+  local init_script="$TMP_BASE/init-harvester.sh"
+
+  extract_branch_file harvester init.sh "$init_script"
+  chmod +x "$init_script"
+  assert_cli_flags "harvester init.sh" "$init_script"
+
+  log_info "Testing Harvester starter with force flag (-f)..."
+  TEMPLATE_REPO_URL="$TEMPLATE_REPO_URL" "$init_script" -f "$force_dir"
+  "$ASSERT_SCRIPT" harvester "$force_dir"
+  log_success "Harvester force flag (-f) passed all assertions"
+
+  TEMPLATE_REPO_URL="$TEMPLATE_REPO_URL" "$init_script" -y "$target_dir"
+  rm -f "$init_script"
+
+  "$ASSERT_SCRIPT" harvester "$target_dir"
+  log_success "Harvester starter passed all assertions"
+}
+
 test_infra() {
   log_info "Testing Infra starter scaffolding & contracts..."
   local target_dir="$TMP_BASE/infra"
@@ -243,9 +265,10 @@ case "$TARGET" in
     test_greenfield
     test_brownfield
     test_blackbox
+    test_harvester
     test_infra
     test_baremetal
-    log_info "All 5 starter templates validated successfully!"
+    log_info "All 6 starter templates validated successfully!"
     ;;
   drift)
     check_drift
@@ -259,6 +282,9 @@ case "$TARGET" in
   blackbox)
     test_blackbox
     ;;
+  harvester)
+    test_harvester
+    ;;
   infra)
     test_infra
     ;;
@@ -267,7 +293,7 @@ case "$TARGET" in
     ;;
   *)
     echo "❌ Unknown starter target: $TARGET" >&2
-    echo "Usage: $0 [all|drift|greenfield|brownfield|blackbox|infra|baremetal]" >&2
+    echo "Usage: $0 [all|drift|greenfield|brownfield|blackbox|harvester|infra|baremetal]" >&2
     exit 2
     ;;
 esac
