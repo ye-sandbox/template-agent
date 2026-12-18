@@ -1,0 +1,37 @@
+# Secrets & credentials — never commit
+.env
+.env.*
+!.env.example
+
+# Scraping runtime state, dumps & session artifacts
+data/
+*.har
+*.pcap
+*.pcapng
+cookies.txt
+session.json
+tokens.json
+downloads/
+*.log
+
+# High-frequency junk
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS / IDE / agent scratch
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.agent/scratch/
+.worktrees/
+.gemini/
+.claude/

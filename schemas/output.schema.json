@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HarvesterRecord",
+  "description": "Base output contract for harvested items. Customize `data.properties` per project while preserving required provenance fields.",
+  "type": "object",
+  "required": [
+    "id",
+    "domain",
+    "source_url",
+    "extracted_at",
+    "raw_evidence",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Deterministic deduplication key (e.g., canonical URL or domain+slug)"
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Exact page or API URL where the record was observed"
+    },
+    "extracted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of extraction"
+    },
+    "raw_evidence": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Verbatim observed text snippet or raw JSON fragment proving the extracted values"
+    },
+    "data": {
+      "type": "object",
+      "description": "Project-specific structured fields (set missing fields to null rather than guessing)",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
