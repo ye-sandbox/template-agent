@@ -29,5 +29,5 @@
 - **Cherry-pick, never merge:** Distinct root filetrees across branches; merging pollutes starters.
 - **Starter CI:** The CI job on `main` reads starter branches directly (`git show origin/<branch>:...`) — requires `fetch-depth: 0`.
 - **Brownfield `install.sh`:** Does not overwrite `.gitignore` or `.env.example` — existing projects already manage them.
-- **Git History Purge:** Historical purge executed across pre-existing branches on 2026-10-28 using `git-filter-repo` with identity `Antigravity Lead <lead@template-hub.internal>`.
+- **Git History Purge:** Historical purge executed across pre-existing branches on 2026-10-28 using `git-filter-repo` with a generic author and committer identity.
 - **Circuit Breaker Threshold:** General development starters (`main`, `greenfield`, `brownfield`) use 3 consecutive identical failures; sensitive starters (`blackbox`, `harvester`, `infra`, `baremetal`) enforce 2 consecutive failures to prevent IP bans or host/daemon disruption.

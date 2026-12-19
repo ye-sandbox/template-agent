@@ -6,7 +6,6 @@ Hub de governança técnica e starters isolados por branch para engenharia de so
 
 [![CI](https://github.com/ye-sandbox/template-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ye-sandbox/template-agent/actions)
 [![Release](https://img.shields.io/github/v/release/ye-sandbox/template-agent?color=blue)](https://github.com/ye-sandbox/template-agent/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/license/mit)
 [![Arquitetura: Starters Isolados](https://img.shields.io/badge/Arquitetura-Starters_Isolados-purple.svg)](#arquitetura)
 
 ---
@@ -314,4 +313,4 @@ git diff --check
 
 ## Licença
 
-Distribuído sob a licença [MIT](https://opensource.org/license/mit).
+Este repositório de templates não tem um arquivo de licença. Cada projeto criado a partir de um starter define a própria licença.

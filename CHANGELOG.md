@@ -151,7 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security & Sanitization
 - **Full Git History Purge & Identity Neutralization**:
-  - Executed safe repository-wide history purge rewriting commit authors and committers to canonical generic identity (`Antigravity Lead <lead@template-hub.internal>`).
+  - Executed a repository-wide history purge that rewrote commit authors and committers to a generic identity.
   - Purged historical internal domains, reviewer usernames, and local workstation paths from all historical blobs and commit messages.
 
 ## [1.0.0] - 2026-10-17

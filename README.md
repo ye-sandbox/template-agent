@@ -6,7 +6,6 @@ Technical governance hub and branch-isolated starters for collaborative software
 
 [![CI](https://github.com/ye-sandbox/template-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ye-sandbox/template-agent/actions)
 [![Release](https://img.shields.io/github/v/release/ye-sandbox/template-agent?color=blue)](https://github.com/ye-sandbox/template-agent/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/license/mit)
 [![Architecture: Branch-Isolated Starters](https://img.shields.io/badge/Architecture-Branch--Isolated_Starters-purple.svg)](#architecture)
 
 ---
@@ -312,6 +311,6 @@ bash .github/scripts/test-branch-drift.sh
 git diff --check
 ```
 
-## License
+## Licensing
 
-Released under the [MIT License](https://opensource.org/license/mit).
+This template repository has no license file. Each project created from a starter sets its own license.
