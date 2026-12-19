@@ -556,14 +556,17 @@ class HarvesterStore:
         self,
         worker_id: str,
         tier: str = "any",
-        lease_seconds: int = 300,
+        lease_seconds: int = 120,
         respect_domain_lock: bool = True,
         wave_id: int | None = None,
+        max_per_domain: int = 1,
     ) -> dict[str, Any]:
         if tier not in {"any", "http", "browser", "browser_only"}:
             raise ValueError("tier must be one of: any, http, browser, browser_only")
         if lease_seconds <= 0:
             raise ValueError("lease_seconds must be > 0")
+        if max_per_domain <= 0:
+            raise ValueError("max_per_domain must be > 0")
 
         now_ts = time.time()
         now_iso = utc_now_iso()
@@ -578,13 +581,20 @@ class HarvesterStore:
         elif tier == "browser_only":
             tier_clause = "AND q.tier_hint = 'browser'"
 
+        # Browser workers MUST never share concurrent tabs on the same domain.
+        effective_max_per_domain = 1 if tier in {"browser", "browser_only"} else max_per_domain
         domain_lock_clause = ""
+        params: list[Any] = []
         if respect_domain_lock:
             domain_lock_clause = """
-                AND q.domain NOT IN (
-                    SELECT DISTINCT domain FROM queue_items WHERE status = 'running'
-                )
+                AND (
+                    SELECT COUNT(*)
+                      FROM queue_items q2
+                     WHERE q2.domain = q.domain
+                       AND q2.status = 'running'
+                ) < ?
             """
+            params.append(effective_max_per_domain)
 
         event_tier = "browser" if tier == "browser_only" else tier
 
@@ -601,7 +611,8 @@ class HarvesterStore:
                    {domain_lock_clause}
                  ORDER BY q.priority DESC, q.id ASC
                  LIMIT 1
-                """
+                """,
+                params,
             ).fetchone()
 
             if row is None:
@@ -813,7 +824,7 @@ class HarvesterStore:
         discovered_api: str | None = None,
         tier_used: str | None = None,
     ) -> dict[str, Any]:
-        valid_statuses = {"done", "partial", "needs_browser", "blocked", "stalled", "error"}
+        valid_statuses = {"done", "partial", "needs_browser", "requeue", "blocked", "stalled", "error"}
         if status not in valid_statuses:
             raise ValueError(f"Invalid release status: {status!r}")
 
@@ -865,7 +876,22 @@ class HarvesterStore:
                 ),
             )
 
-            if status == "needs_browser":
+            if status == "requeue":
+                self.conn.execute(
+                    """
+                    UPDATE queue_items
+                       SET status = 'pending',
+                           worker_id = NULL,
+                           lease_token = NULL,
+                           lease_expires_at = NULL,
+                           claimed_at_ts = NULL,
+                           reason = ?,
+                           updated_at = ?
+                     WHERE id = ?
+                    """,
+                    (reason or "requeued", now_iso, task_id),
+                )
+            elif status == "needs_browser":
                 self.conn.execute(
                     """
                     UPDATE queue_items
@@ -1498,8 +1524,13 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "enum": ["any", "http", "browser", "browser_only"],
                     "default": "any",
                 },
-                "lease_seconds": {"type": "integer", "default": 300},
+                "lease_seconds": {"type": "integer", "default": 120},
                 "respect_domain_lock": {"type": "boolean", "default": True},
+                "max_per_domain": {
+                    "type": "integer",
+                    "default": 1,
+                    "description": "Allow >1 concurrent HTTP claims on static/API domains (browser tiers always clamp to 1).",
+                },
                 "wave_id": {"type": "integer"},
             },
         },
@@ -1528,7 +1559,7 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "task_id": {"type": "integer"},
                 "status": {
                     "type": "string",
-                    "enum": ["done", "partial", "needs_browser", "blocked", "stalled", "error"],
+                    "enum": ["done", "partial", "needs_browser", "requeue", "blocked", "stalled", "error"],
                 },
                 "lease_token": {"type": "string"},
                 "reason": {"type": "string"},
@@ -1611,9 +1642,10 @@ def call_tool(store: HarvesterStore, name: str, arguments: dict[str, Any]) -> di
         return store.claim(
             worker_id=str(arguments["worker_id"]),
             tier=str(arguments.get("tier", "any")),
-            lease_seconds=int(arguments.get("lease_seconds", 300)),
+            lease_seconds=int(arguments.get("lease_seconds", 120)),
             respect_domain_lock=bool(arguments.get("respect_domain_lock", True)),
             wave_id=int(wave_id) if wave_id is not None else None,
+            max_per_domain=int(arguments.get("max_per_domain", 1)),
         )
     if name == "results_submit":
         if "records" not in arguments or not isinstance(arguments["records"], list):

@@ -48,7 +48,7 @@ Before launching Wave 1:
 
 ### Step 2: Harvesting Phase (Atomic Queue Consumption)
 - Check `claimable_domains` and `pending_by_tier` in `queue_status()`. Never dispatch more workers than `min(max_workers_per_wave, claimable_domains)`, preventing `empty_claim` waste.
-- Drain `http` / `auto` items with `worker-http.md` first (piping SSR HTML through `scripts/html_to_md.py --base-url "$URL" --json-ld --allow-runners` to prefer `trafilatura`/`markitdown`/`defuddle` with stdlib fallback after checking for SPA/anti-bot markers); if running `worker-browser.md` concurrently, pass `tier="browser_only"` so browser workers do not consume cheap `auto` items.
+- Drain `http` / `auto` items with `worker-http.md` first (piping SSR HTML and RSS/Atom XML through `scripts/html_to_md.py --base-url "$URL" --json-ld --allow-runners` to prefer `trafilatura`/`markitdown`/`defuddle` or native `feed_xml` with stdlib fallback after checking for SPA/anti-bot markers); if running `worker-browser.md` concurrently, pass `tier="browser_only"` so browser workers do not steal cheap `auto` items. Use `max_per_domain=2..3` only on polite public SSR/API hosts, keep `lease_seconds=120`, and release unfinished tasks with `status="requeue"`.
 - When `worker-http.md` encounters an empty JS shell, release with `status: "needs_browser"` (automatically flips `tier_hint` to `'browser'`).
 - When `worker-browser.md` uses `agent-browser`:
   - Derive `--session "harvester-${WORKER_ID}"`, keep `TMPDIR=/tmp`, use `snapshot -i -c` + `batch --bail`.

@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin
@@ -339,6 +340,96 @@ def convert_with_external(engine: str, raw_html: str, *, allow_runners: bool = F
     return _run_cli(cmd, raw_html=raw_html, use_tempfile=use_tempfile)
 
 
+def _local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _is_feed_xml(raw_text: str) -> bool:
+    head = raw_text.lstrip()[:600].lower()
+    return head.startswith(("<?xml", "<rss", "<feed")) and ("<rss" in head or "<feed" in head)
+
+
+def convert_feed_xml(raw_xml: str, *, base_url: str = "") -> str | None:
+    """Convert RSS/Atom XML feeds into compact Markdown entries."""
+    try:
+        root = ET.fromstring(raw_xml)
+    except ET.ParseError:
+        return None
+
+    root_tag = _local_tag(root.tag)
+    if root_tag not in {"rss", "feed", "rdf"}:
+        return None
+
+    lines: list[str] = []
+    if root_tag == "feed":
+        feed_title = ""
+        for child in root:
+            if _local_tag(child.tag) == "title" and child.text:
+                feed_title = child.text.strip()
+                break
+        if feed_title:
+            lines.append(f"# {feed_title}")
+            lines.append("")
+        for entry in root:
+            if _local_tag(entry.tag) != "entry":
+                continue
+            title = ""
+            link = ""
+            date = ""
+            summary = ""
+            for child in entry:
+                lt = _local_tag(child.tag)
+                if lt == "title" and child.text:
+                    title = child.text.strip()
+                elif lt == "link":
+                    href = (child.attrib.get("href") or child.text or "").strip()
+                    if href and (not link or child.attrib.get("rel", "alternate") == "alternate"):
+                        link = urljoin(base_url, href) if base_url else href
+                elif lt in {"updated", "published"} and child.text and not date:
+                    date = child.text.strip()
+                elif lt in {"summary", "content"} and child.text and not summary:
+                    summary = re.sub(r"\s+", " ", TAG_STRIP_RE.sub(" ", html.unescape(child.text))).strip()
+            label = f"[{title or link}]({link})" if link else (title or "(untitled)")
+            meta = f" — `{date}`" if date else ""
+            snippet = f": {summary[:240]}" if summary else ""
+            lines.append(f"- {label}{meta}{snippet}")
+    else:
+        channel = next((c for c in root if _local_tag(c.tag) == "channel"), root)
+        feed_title = ""
+        for child in channel:
+            if _local_tag(child.tag) == "title" and child.text:
+                feed_title = child.text.strip()
+                break
+        if feed_title:
+            lines.append(f"# {feed_title}")
+            lines.append("")
+        for item in channel:
+            if _local_tag(item.tag) != "item":
+                continue
+            title = ""
+            link = ""
+            date = ""
+            summary = ""
+            for child in item:
+                lt = _local_tag(child.tag)
+                if lt == "title" and child.text:
+                    title = child.text.strip()
+                elif lt == "link" and child.text:
+                    raw_link = child.text.strip()
+                    link = urljoin(base_url, raw_link) if base_url else raw_link
+                elif lt in {"pubdate", "date"} and child.text and not date:
+                    date = child.text.strip()
+                elif lt in {"description", "encoded"} and child.text and not summary:
+                    summary = re.sub(r"\s+", " ", TAG_STRIP_RE.sub(" ", html.unescape(child.text))).strip()
+            label = f"[{title or link}]({link})" if link else (title or "(untitled)")
+            meta = f" — `{date}`" if date else ""
+            snippet = f": {summary[:240]}" if summary else ""
+            lines.append(f"- {label}{meta}{snippet}")
+
+    out = "\n".join(lines).strip()
+    return out if out else None
+
+
 def convert_html(
     raw_html: str,
     *,
@@ -349,7 +440,14 @@ def convert_html(
     allow_runners: bool = False,
     max_chars: int = 0,
 ) -> tuple[str, list[str], str]:
-    """Convert HTML to Markdown and return (markdown, diagnostic_hints, engine_used)."""
+    """Convert HTML (or RSS/Atom XML) to Markdown and return (markdown, diagnostic_hints, engine_used)."""
+    if _is_feed_xml(raw_html):
+        feed_md = convert_feed_xml(raw_html, base_url=base_url)
+        if feed_md:
+            if max_chars > 0 and len(feed_md) > max_chars:
+                feed_md = feed_md[:max_chars].rstrip() + "\n\n...[truncated]"
+            return feed_md + "\n", [], "feed_xml"
+
     hints = inspect_raw_html(raw_html)
     json_ld_blocks = extract_json_ld(raw_html) if include_json_ld else []
 

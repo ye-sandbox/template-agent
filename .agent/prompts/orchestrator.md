@@ -26,8 +26,9 @@ You are the Harvesting Orchestrator. Your role is three-phase coordination (Scou
    - Finish with `wave_finish(wave_id=...)` once Scouters return.
 3. **Phase 2 — Harvesting (consume the queue without wasting workers):**
    - Inspect `claimable_domains` and `pending_by_tier` from `queue_status()`.
-   - Never dispatch more parallel workers than `min(max_workers_per_wave, claimable_domains)` (1 active worker per domain is enforced by `queue_claim`).
-   - Call `wave_start(phase="harvest", workers_dispatched=N)` and pass `{{WAVE_ID}}` to every worker.
+   - Never dispatch more parallel workers than `min(max_workers_per_wave, claimable_domains)` unless explicitly passing `max_per_domain > 1` on polite public SSR/API endpoints (browser tiers always clamp to `1` per domain).
+   - Keep `lease_seconds` tight (`120`s default) and instruct lightweight workers to process `1–3` tasks per invocation without speculative extra claims (using `queue_release(..., status="requeue")` if exiting early).
+   - Call `wave_start(phase="harvest", workers_dispatched=N)` and pass `{{WAVE_ID}}` plus explicit wave pre-approval to every worker.
    - **Tier Priority:** Prefer draining `http` + `auto` items using `worker-http.md` first. If dispatching `worker-browser.md` concurrently while `worker-http.md` is active on `auto` items, pass `{{CLAIM_TIER}}="browser_only"` so browser workers do not steal cheap `auto` items; otherwise use `{{CLAIM_TIER}}="browser"` (respecting `max_concurrent_browsers`).
    - After workers return, sweep any leftover `agent-browser` sessions (`agent-browser --session "harvester-<worker_id>" close || true`), then call `wave_finish(wave_id=...)`.
    - Never re-dispatch `blocked` domains without explicit human strategy change.

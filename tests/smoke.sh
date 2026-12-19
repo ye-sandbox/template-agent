@@ -341,6 +341,44 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
         assert cmd_npx[0] == "/usr/bin/npx" and "defuddle" in cmd_npx and use_tmp_def is True
     finally:
         mod.shutil.which = orig_which
+
+    # Verify queue_release(status='requeue'), max_per_domain concurrency, and RSS/Atom feed_xml parsing
+    rss_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<rss version="2.0"><channel><title>Sample Feed</title>'
+        '<item><title>Item One</title><link>/item/1</link><pubDate>2026-12-19</pubDate>'
+        '<description><![CDATA[Example <b>item</b>]]></description></item></channel></rss>'
+    )
+    rss_proc = subprocess.run(
+        [sys.executable, str(root / "scripts" / "html_to_md.py"), "--base-url", "https://example.com"],
+        input=rss_xml,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert "# Sample Feed" in rss_proc.stdout and "[Item One](https://example.com/item/1)" in rss_proc.stdout, rss_proc.stdout
+
+    requeue_reqs = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "queue_enqueue", "arguments": {"items": [{"url": "https://example.org/p/1", "tier_hint": "http"}, {"url": "https://example.org/p/2", "tier_hint": "http"}]}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "w1", "tier": "http", "max_per_domain": 2}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "w2", "tier": "http", "max_per_domain": 2}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "queue_release", "arguments": {"task_id": 1, "status": "requeue", "reason": "early_exit"}}},
+        {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "queue_status", "arguments": {}}},
+    ]
+    rq_proc = subprocess.run(
+        [sys.executable, str(root / "scripts" / "harvester_mcp.py"), "--root", str(tmp_path), "--db", str(tmp_path / "rq.db"), "--schema", str(schema_path)],
+        input="\n".join(json.dumps(r) for r in requeue_reqs) + "\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    rq_resp = {r["id"]: r["result"] for r in (json.loads(line) for line in rq_proc.stdout.splitlines() if line.strip())}
+    assert json.loads(rq_resp[3]["content"][0]["text"])["claimed"] is True
+    assert json.loads(rq_resp[4]["content"][0]["text"])["claimed"] is True
+    rq_st = json.loads(rq_resp[6]["content"][0]["text"])
+    assert rq_st["queue"]["pending"] == 1 and rq_st["queue"]["running"] == 1, rq_st
 PY
 elif command -v jq >/dev/null 2>&1; then
   jq empty "schemas/output.schema.json"
