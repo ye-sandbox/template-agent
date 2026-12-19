@@ -1587,9 +1587,13 @@ def call_tool(store: HarvesterStore, name: str, arguments: dict[str, Any]) -> di
             notes=arguments.get("notes"),
         )
     if name == "queue_enqueue":
+        if "items" not in arguments or not isinstance(arguments["items"], list):
+            raise ValueError(
+                "Missing required list argument 'items' (expected {'items': [{'url': 'https://...'}]})"
+            )
         wave_id = arguments.get("wave_id")
         return store.enqueue(
-            items=arguments.get("items", []),
+            items=arguments["items"],
             scouter_id=arguments.get("scouter_id"),
             queries_run=arguments.get("queries_run"),
             wave_id=int(wave_id) if wave_id is not None else None,
@@ -1612,10 +1616,14 @@ def call_tool(store: HarvesterStore, name: str, arguments: dict[str, Any]) -> di
             wave_id=int(wave_id) if wave_id is not None else None,
         )
     if name == "results_submit":
+        if "records" not in arguments or not isinstance(arguments["records"], list):
+            raise ValueError(
+                "Missing required list argument 'records' (expected {'records': [{...}]})"
+            )
         task_id = arguments.get("task_id")
         wave_id = arguments.get("wave_id")
         return store.submit_results(
-            records=arguments.get("records", []),
+            records=arguments["records"],
             task_id=int(task_id) if task_id is not None else None,
             wave_id=int(wave_id) if wave_id is not None else None,
             worker_id=arguments.get("worker_id"),

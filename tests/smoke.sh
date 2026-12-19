@@ -58,10 +58,34 @@ import tempfile
 from pathlib import Path
 
 root = Path(sys.argv[1])
+project_schema = json.loads((root / "schemas" / "output.schema.json").read_text(encoding="utf-8"))
+missing_provenance = {"id", "domain", "source_url", "extracted_at", "raw_evidence", "data"} - set(
+    project_schema.get("required", [])
+)
+assert not missing_provenance, f"Project schema missing required provenance keys: {sorted(missing_provenance)}"
+
 with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
     tmp_path = Path(tmp)
     db_path = tmp_path / "harvester.db"
-    schema_path = root / "schemas" / "output.schema.json"
+    schema_path = tmp_path / "smoke.schema.json"
+    schema_path.write_text(
+        json.dumps(
+            {
+                "type": "object",
+                "required": ["id", "domain", "source_url", "extracted_at", "raw_evidence", "data"],
+                "properties": {
+                    "id": {"type": "string", "minLength": 1},
+                    "domain": {"type": "string", "minLength": 1},
+                    "source_url": {"type": "string", "format": "uri"},
+                    "extracted_at": {"type": "string", "format": "date-time"},
+                    "raw_evidence": {"type": "string", "minLength": 1},
+                    "data": {"type": "object", "additionalProperties": True},
+                },
+                "additionalProperties": False,
+            }
+        ),
+        encoding="utf-8",
+    )
     requests = [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -212,6 +236,12 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
             "method": "tools/call",
             "params": {"name": "export_report", "arguments": {"format": "markdown", "output_path": "report.md"}},
         },
+        {
+            "jsonrpc": "2.0",
+            "id": 20,
+            "method": "tools/call",
+            "params": {"name": "queue_enqueue", "arguments": {"url": "https://example.com/missing-items"}},
+        },
     ]
     proc = subprocess.run(
         [sys.executable, str(root / "scripts" / "harvester_mcp.py"), "--root", str(tmp_path), "--db", str(db_path), "--schema", str(schema_path)],
@@ -260,6 +290,8 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
     with (tmp_path / "out.csv").open(encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh))
     assert len(rows) == 1 and rows[0]["data.name"] == "Clinic Alpha", rows
+    assert responses[20]["isError"] is True, responses[20]
+    assert "items" in responses[20]["content"][0]["text"], responses[20]
     metrics = json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8"))
     assert metrics["efficiency"]["needs_browser_count"] == 1 and metrics["efficiency"]["schema_rejections"] == 1, metrics["efficiency"]
     assert metrics["efficiency"]["empty_claims"] == 1, metrics["efficiency"]
