@@ -260,6 +260,7 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
         "queue_claim",
         "results_submit",
         "queue_release",
+        "record_fetch_status",
         "queue_status",
         "results_page",
         "export_report",
@@ -379,6 +380,111 @@ with tempfile.TemporaryDirectory(prefix="harvester-mcp-smoke.") as tmp:
     assert json.loads(rq_resp[4]["content"][0]["text"])["claimed"] is True
     rq_st = json.loads(rq_resp[6]["content"][0]["text"])
     assert rq_st["queue"]["pending"] == 1 and rq_st["queue"]["running"] == 1, rq_st
+
+    # Verify configurable wave/browser/lease caps and reported HTTP circuit breaker (302 != block)
+    caps_reqs = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "wave_start", "arguments": {"phase": "harvest", "workers_dispatched": 1}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "wave_start", "arguments": {"phase": "harvest", "workers_dispatched": 1}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "queue_enqueue", "arguments": {"items": [
+            {"url": "https://a.example.org/1", "tier_hint": "auto"},
+            {"url": "https://b.example.org/1", "tier_hint": "browser"},
+            {"url": "https://c.example.org/1", "tier_hint": "http"},
+            {"url": "https://c.example.org/2", "tier_hint": "http"},
+        ]}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "wb1", "tier": "browser"}}},
+        {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "wb2", "tier": "browser_only"}}},
+        {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "wh1", "tier": "http"}}},
+        {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "record_fetch_status", "arguments": {"domain": "c.example.org", "http_status": 302}}},
+        {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "record_fetch_status", "arguments": {"domain": "c.example.org", "http_status": 429}}},
+        {"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "record_fetch_status", "arguments": {"domain": "c.example.org", "http_status": 302}}},
+        {"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "record_fetch_status", "arguments": {"domain": "c.example.org", "http_status": 200}}},
+        {"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {"name": "record_fetch_status", "arguments": {"domain": "c.example.org", "http_status": 403}}},
+        {"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "record_fetch_status", "arguments": {"domain": "c.example.org", "http_status": 403}}},
+        {"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": {"name": "queue_status", "arguments": {}}},
+    ]
+    caps_proc = subprocess.run(
+        [
+            sys.executable,
+            str(root / "scripts" / "harvester_mcp.py"),
+            "--root", str(tmp_path),
+            "--db", str(tmp_path / "caps.db"),
+            "--schema", str(schema_path),
+            "--max-waves", "1",
+            "--max-concurrent-browsers", "1",
+            "--max-active-leases", "2",
+            "--block-after-http-errors", "2",
+        ],
+        input="\n".join(json.dumps(r) for r in caps_reqs) + "\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    cr = {r["id"]: r["result"] for r in (json.loads(line) for line in caps_proc.stdout.splitlines() if line.strip())}
+    assert cr[3]["isError"] is True and "max_waves cap reached" in cr[3]["content"][0]["text"], cr[3]
+    assert json.loads(cr[5]["content"][0]["text"])["claimed"] is True
+    c6 = json.loads(cr[6]["content"][0]["text"])
+    assert c6["claimed"] is False and c6["reason"] == "max_concurrent_browsers_reached", c6
+    assert json.loads(cr[7]["content"][0]["text"])["claimed"] is True
+    s8 = json.loads(cr[8]["content"][0]["text"])
+    assert s8["redirect_not_blocked"] is True and s8["domain_blocked"] is False and s8["consecutive_errors"] == 0, s8
+    s9 = json.loads(cr[9]["content"][0]["text"])
+    assert s9["consecutive_errors"] == 1 and s9["domain_blocked"] is False, s9
+    s10 = json.loads(cr[10]["content"][0]["text"])
+    assert s10["redirect_not_blocked"] is True and s10["consecutive_errors"] == 1 and s10["domain_blocked"] is False, s10
+    s11 = json.loads(cr[11]["content"][0]["text"])
+    assert s11["consecutive_errors"] == 0 and s11["domain_blocked"] is False, s11
+    s12 = json.loads(cr[12]["content"][0]["text"])
+    assert s12["consecutive_errors"] == 1 and s12["domain_blocked"] is False, s12
+    s13 = json.loads(cr[13]["content"][0]["text"])
+    assert s13["consecutive_errors"] == 2 and s13["domain_blocked"] is True, s13
+    cst = json.loads(cr[14]["content"][0]["text"])
+    assert cst["limits"] == {
+        "max_waves": 1,
+        "max_concurrent_browsers": 1,
+        "max_active_leases": 2,
+        "block_after_http_errors": 2,
+    }, cst
+    assert any(b["domain"] == "c.example.org" for b in cst["blocked_domains"]), cst
+
+    # Verify max_active_leases and queue_release(http_status=401) with strict threshold=1
+    strict_reqs = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "queue_enqueue", "arguments": {"items": [
+            {"url": "https://s.example.org/1", "tier_hint": "http"},
+            {"url": "https://s.example.org/2", "tier_hint": "http"},
+            {"url": "https://t.example.org/1", "tier_hint": "http"},
+        ]}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "w1", "tier": "http"}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "queue_claim", "arguments": {"worker_id": "w2", "tier": "http"}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "queue_release", "arguments": {"task_id": 1, "status": "done", "http_status": 401, "reason": "unauthorized"}}},
+        {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "queue_status", "arguments": {}}},
+    ]
+    strict_proc = subprocess.run(
+        [
+            sys.executable,
+            str(root / "scripts" / "harvester_mcp.py"),
+            "--root", str(tmp_path),
+            "--db", str(tmp_path / "strict.db"),
+            "--schema", str(schema_path),
+            "--max-active-leases", "1",
+            "--block-after-http-errors", "1",
+        ],
+        input="\n".join(json.dumps(r) for r in strict_reqs) + "\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    sr = {r["id"]: r["result"] for r in (json.loads(line) for line in strict_proc.stdout.splitlines() if line.strip())}
+    assert json.loads(sr[3]["content"][0]["text"])["claimed"] is True
+    s4 = json.loads(sr[4]["content"][0]["text"])
+    assert s4["claimed"] is False and s4["reason"] == "max_active_leases_reached", s4
+    s5 = json.loads(sr[5]["content"][0]["text"])
+    assert s5["domain_blocked"] is True and s5["http_state"]["consecutive_errors"] == 1, s5
+    sst = json.loads(sr[6]["content"][0]["text"])
+    assert sst["queue"]["blocked"] == 1 and any(b["domain"] == "s.example.org" for b in sst["blocked_domains"]), sst
 PY
 elif command -v jq >/dev/null 2>&1; then
   jq empty "schemas/output.schema.json"

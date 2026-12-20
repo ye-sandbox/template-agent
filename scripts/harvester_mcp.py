@@ -38,6 +38,8 @@ TRACKING_QUERY_PARAMS = frozenset(
     }
 )
 
+CIRCUIT_BREAKER_HTTP_STATUSES = frozenset({401, 403, 429})
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -104,10 +106,33 @@ def canonicalize_url(raw_url: str) -> tuple[str, str]:
 class HarvesterStore:
     """SQLite-backed atomic queue, domain lock, wave/metrics tracker, and results store."""
 
-    def __init__(self, root_dir: Path, db_path: Path, schema_path: Path) -> None:
+    def __init__(
+        self,
+        root_dir: Path,
+        db_path: Path,
+        schema_path: Path,
+        *,
+        max_waves: int | None = None,
+        max_concurrent_browsers: int | None = None,
+        max_active_leases: int | None = None,
+        block_after_consecutive_http_errors: int = 2,
+    ) -> None:
+        if max_waves is not None and max_waves <= 0:
+            raise ValueError("max_waves must be >= 1")
+        if max_concurrent_browsers is not None and max_concurrent_browsers <= 0:
+            raise ValueError("max_concurrent_browsers must be >= 1")
+        if max_active_leases is not None and max_active_leases <= 0:
+            raise ValueError("max_active_leases must be >= 1")
+        if block_after_consecutive_http_errors <= 0:
+            raise ValueError("block_after_consecutive_http_errors must be >= 1")
+
         self.root_dir = root_dir.resolve()
         self.db_path = db_path.resolve()
         self.schema_path = schema_path.resolve()
+        self.max_waves = max_waves
+        self.max_concurrent_browsers = max_concurrent_browsers
+        self.max_active_leases = max_active_leases
+        self.block_after_consecutive_http_errors = block_after_consecutive_http_errors
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(
             str(self.db_path),
@@ -163,6 +188,14 @@ class HarvesterStore:
                 domain TEXT PRIMARY KEY,
                 reason TEXT NOT NULL,
                 blocked_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS domain_http_state (
+                domain TEXT PRIMARY KEY,
+                consecutive_errors INTEGER NOT NULL DEFAULT 0,
+                last_status INTEGER,
+                last_reason TEXT,
+                updated_at TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS results (
@@ -225,6 +258,7 @@ class HarvesterStore:
         # Safe schema upgrades for pre-existing databases.
         self._ensure_column("queue_items", "claimed_at_ts", "REAL")
         self._ensure_column("queue_items", "discovered_api", "TEXT")
+        self._ensure_column("queue_items", "claim_tier", "TEXT")
 
     def _reclaim_expired_leases(self, now_ts: float, now_iso: str) -> int:
         expired_rows = self.conn.execute(
@@ -268,6 +302,7 @@ class HarvesterStore:
             UPDATE queue_items
                SET status = 'pending',
                    worker_id = NULL,
+                   claim_tier = NULL,
                    lease_token = NULL,
                    lease_expires_at = NULL,
                    claimed_at_ts = NULL,
@@ -280,6 +315,104 @@ class HarvesterStore:
             (now_iso, now_ts),
         )
         return cur.rowcount
+
+    def _validate_http_status(self, http_status: int) -> int:
+        if isinstance(http_status, bool) or not isinstance(http_status, int):
+            raise ValueError("http_status must be an integer between 100 and 599")
+        if http_status < 100 or http_status > 599:
+            raise ValueError(f"http_status out of range (100-599): {http_status}")
+        return http_status
+
+    def _record_http_status_unlocked(
+        self,
+        domain: str,
+        http_status: int,
+        reason: str | None,
+        now_iso: str,
+    ) -> dict[str, Any]:
+        norm_domain = domain.strip().lower()
+        if not norm_domain:
+            raise ValueError("domain must be a non-empty string")
+        code = self._validate_http_status(http_status)
+
+        state_row = self.conn.execute(
+            "SELECT consecutive_errors FROM domain_http_state WHERE domain = ?",
+            (norm_domain,),
+        ).fetchone()
+        prev_errors = int(state_row["consecutive_errors"]) if state_row else 0
+        domain_blocked = False
+        redirect_not_blocked = 300 <= code < 400
+
+        if code in CIRCUIT_BREAKER_HTTP_STATUSES:
+            consecutive = prev_errors + 1
+            if consecutive >= self.block_after_consecutive_http_errors:
+                block_reason = reason or f"http_{code}_circuit_breaker ({consecutive}/{self.block_after_consecutive_http_errors})"
+                self.conn.execute(
+                    """
+                    INSERT OR IGNORE INTO blocked_domains (domain, reason, blocked_at)
+                    VALUES (?, ?, ?)
+                    """,
+                    (norm_domain, block_reason, now_iso),
+                )
+                self.conn.execute(
+                    """
+                    UPDATE queue_items
+                       SET status = 'blocked',
+                           worker_id = NULL,
+                           claim_tier = NULL,
+                           lease_token = NULL,
+                           lease_expires_at = NULL,
+                           claimed_at_ts = NULL,
+                           reason = ?,
+                           updated_at = ?
+                     WHERE domain = ? AND status = 'pending'
+                    """,
+                    (block_reason, now_iso, norm_domain),
+                )
+                domain_blocked = True
+        elif 200 <= code < 300:
+            consecutive = 0
+        else:
+            # 3xx redirects (e.g., 302) and other non-breaker statuses neither block nor clear prior breaker hits.
+            consecutive = prev_errors
+
+        self.conn.execute(
+            """
+            INSERT INTO domain_http_state (domain, consecutive_errors, last_status, last_reason, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(domain) DO UPDATE SET
+                consecutive_errors = excluded.consecutive_errors,
+                last_status = excluded.last_status,
+                last_reason = COALESCE(excluded.last_reason, domain_http_state.last_reason),
+                updated_at = excluded.updated_at
+            """,
+            (norm_domain, consecutive, code, reason, now_iso),
+        )
+        return {
+            "domain": norm_domain,
+            "http_status": code,
+            "consecutive_errors": consecutive,
+            "threshold": self.block_after_consecutive_http_errors,
+            "domain_blocked": domain_blocked,
+            "redirect_not_blocked": redirect_not_blocked,
+        }
+
+    def record_fetch_status(
+        self,
+        domain: str,
+        http_status: int,
+        reason: str | None = None,
+    ) -> dict[str, Any]:
+        """Record an executor-observed HTTP status for shared per-domain circuit breaking."""
+        now_iso = utc_now_iso()
+        self.conn.execute("BEGIN IMMEDIATE;")
+        try:
+            result = self._record_http_status_unlocked(domain, http_status, reason, now_iso)
+            self.conn.execute("COMMIT;")
+        except Exception:
+            self.conn.execute("ROLLBACK;")
+            raise
+        return result
 
     def _record_scout_query(
         self,
@@ -332,6 +465,12 @@ class HarvesterStore:
         now_iso = utc_now_iso()
         self.conn.execute("BEGIN IMMEDIATE;")
         try:
+            existing_waves = self.conn.execute("SELECT COUNT(*) FROM waves").fetchone()[0]
+            if self.max_waves is not None and existing_waves >= self.max_waves:
+                raise ValueError(
+                    f"max_waves cap reached ({existing_waves}/{self.max_waves}); "
+                    "pass a higher --max-waves or use a separate --db for a new campaign."
+                )
             started_results = self.conn.execute("SELECT COUNT(*) FROM results").fetchone()[0]
             cur = self.conn.execute(
                 """
@@ -342,7 +481,7 @@ class HarvesterStore:
                 (phase, workers_dispatched, now_iso, started_results, notes),
             )
             wave_id = cur.lastrowid
-            total_waves = self.conn.execute("SELECT COUNT(*) FROM waves").fetchone()[0]
+            total_waves = existing_waves + 1
             self.conn.execute("COMMIT;")
         except Exception:
             self.conn.execute("ROLLBACK;")
@@ -601,6 +740,55 @@ class HarvesterStore:
         self.conn.execute("BEGIN IMMEDIATE;")
         try:
             reclaimed = self._reclaim_expired_leases(now_ts, now_iso)
+            if self.max_active_leases is not None:
+                active_leases = self.conn.execute(
+                    "SELECT COUNT(*) FROM queue_items WHERE status = 'running'"
+                ).fetchone()[0]
+                if active_leases >= self.max_active_leases:
+                    self.conn.execute(
+                        """
+                        INSERT INTO task_events (
+                            task_id, wave_id, worker_id, domain, tier_used, outcome, reason, created_at
+                        ) VALUES (NULL, ?, ?, NULL, ?, 'empty_claim', 'max_active_leases_reached', ?)
+                        """,
+                        (wave_id, worker_id, event_tier, now_iso),
+                    )
+                    self.conn.execute("COMMIT;")
+                    return {
+                        "claimed": False,
+                        "reclaimed_expired": reclaimed,
+                        "reason": "max_active_leases_reached",
+                        "active_leases": active_leases,
+                        "max_active_leases": self.max_active_leases,
+                    }
+
+            if tier in {"browser", "browser_only"} and self.max_concurrent_browsers is not None:
+                active_browsers = self.conn.execute(
+                    """
+                    SELECT COUNT(*)
+                      FROM queue_items
+                     WHERE status = 'running'
+                       AND (claim_tier = 'browser' OR tier_hint = 'browser')
+                    """
+                ).fetchone()[0]
+                if active_browsers >= self.max_concurrent_browsers:
+                    self.conn.execute(
+                        """
+                        INSERT INTO task_events (
+                            task_id, wave_id, worker_id, domain, tier_used, outcome, reason, created_at
+                        ) VALUES (NULL, ?, ?, NULL, ?, 'empty_claim', 'max_concurrent_browsers_reached', ?)
+                        """,
+                        (wave_id, worker_id, event_tier, now_iso),
+                    )
+                    self.conn.execute("COMMIT;")
+                    return {
+                        "claimed": False,
+                        "reclaimed_expired": reclaimed,
+                        "reason": "max_concurrent_browsers_reached",
+                        "active_browsers": active_browsers,
+                        "max_concurrent_browsers": self.max_concurrent_browsers,
+                    }
+
             row = self.conn.execute(
                 f"""
                 SELECT q.*
@@ -636,6 +824,7 @@ class HarvesterStore:
                 UPDATE queue_items
                    SET status = 'running',
                        worker_id = ?,
+                       claim_tier = ?,
                        lease_token = ?,
                        lease_expires_at = ?,
                        claimed_at_ts = ?,
@@ -643,7 +832,7 @@ class HarvesterStore:
                        updated_at = ?
                  WHERE id = ?
                 """,
-                (worker_id, lease_token, lease_expires_at, now_ts, now_iso, row["id"]),
+                (worker_id, event_tier, lease_token, lease_expires_at, now_ts, now_iso, row["id"]),
             )
             attempts = row["attempts"] + 1
             self.conn.execute("COMMIT;")
@@ -823,14 +1012,18 @@ class HarvesterStore:
         wave_id: int | None = None,
         discovered_api: str | None = None,
         tier_used: str | None = None,
+        http_status: int | None = None,
     ) -> dict[str, Any]:
         valid_statuses = {"done", "partial", "needs_browser", "requeue", "blocked", "stalled", "error"}
         if status not in valid_statuses:
             raise ValueError(f"Invalid release status: {status!r}")
+        if http_status is not None:
+            self._validate_http_status(http_status)
 
         now_ts = time.time()
         now_iso = utc_now_iso()
         domain_blocked = False
+        http_state: dict[str, Any] | None = None
 
         self.conn.execute("BEGIN IMMEDIATE;")
         try:
@@ -882,6 +1075,7 @@ class HarvesterStore:
                     UPDATE queue_items
                        SET status = 'pending',
                            worker_id = NULL,
+                           claim_tier = NULL,
                            lease_token = NULL,
                            lease_expires_at = NULL,
                            claimed_at_ts = NULL,
@@ -898,6 +1092,7 @@ class HarvesterStore:
                        SET status = 'pending',
                            tier_hint = 'browser',
                            worker_id = NULL,
+                           claim_tier = NULL,
                            lease_token = NULL,
                            lease_expires_at = NULL,
                            claimed_at_ts = NULL,
@@ -920,6 +1115,7 @@ class HarvesterStore:
                     UPDATE queue_items
                        SET status = 'blocked',
                            worker_id = NULL,
+                           claim_tier = NULL,
                            lease_token = NULL,
                            lease_expires_at = NULL,
                            claimed_at_ts = NULL,
@@ -936,6 +1132,7 @@ class HarvesterStore:
                     UPDATE queue_items
                        SET status = ?,
                            worker_id = NULL,
+                           claim_tier = NULL,
                            lease_token = NULL,
                            lease_expires_at = NULL,
                            claimed_at_ts = NULL,
@@ -946,12 +1143,18 @@ class HarvesterStore:
                     """,
                     (status, discovered_api, reason, now_iso, task_id),
                 )
+            if http_status is not None:
+                http_state = self._record_http_status_unlocked(
+                    row["domain"], http_status, reason, now_iso
+                )
+                if http_state["domain_blocked"]:
+                    domain_blocked = True
             self.conn.execute("COMMIT;")
         except Exception:
             self.conn.execute("ROLLBACK;")
             raise
 
-        return {
+        result: dict[str, Any] = {
             "released": True,
             "task_id": task_id,
             "status": status,
@@ -959,6 +1162,9 @@ class HarvesterStore:
             "domain_blocked": domain_blocked,
             "duration_ms": duration_ms,
         }
+        if http_state is not None:
+            result["http_state"] = http_state
+        return result
 
     def _compute_metrics_unlocked(self) -> dict[str, Any]:
         counts_rows = self.conn.execute(
@@ -1201,6 +1407,12 @@ class HarvesterStore:
                 "efficiency": full["efficiency"],
                 "latency_ms_by_tier": full["latency_ms_by_tier"],
                 "discovered_api_domains": full["discovered_api_domains"],
+            },
+            "limits": {
+                "max_waves": self.max_waves,
+                "max_concurrent_browsers": self.max_concurrent_browsers,
+                "max_active_leases": self.max_active_leases,
+                "block_after_http_errors": self.block_after_consecutive_http_errors,
             },
             "recommended_phase": recommended_phase,
         }
@@ -1566,6 +1778,23 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "wave_id": {"type": "integer"},
                 "discovered_api": {"type": "string"},
                 "tier_used": {"type": "string"},
+                "http_status": {
+                    "type": "integer",
+                    "description": "Optional observed HTTP status (100-599). 401/403/429 increment the per-domain circuit breaker; 3xx redirects do not block.",
+                },
+            },
+        },
+    },
+    {
+        "name": "record_fetch_status",
+        "description": "Report an executor-observed HTTP status for shared per-domain circuit breaking (401/403/429 increment counter; 2xx resets; 3xx redirects do not block).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["domain", "http_status"],
+            "properties": {
+                "domain": {"type": "string"},
+                "http_status": {"type": "integer"},
+                "reason": {"type": "string"},
             },
         },
     },
@@ -1662,6 +1891,7 @@ def call_tool(store: HarvesterStore, name: str, arguments: dict[str, Any]) -> di
         )
     if name == "queue_release":
         wave_id = arguments.get("wave_id")
+        http_status = arguments.get("http_status")
         return store.release(
             task_id=int(arguments["task_id"]),
             status=str(arguments["status"]),
@@ -1670,6 +1900,13 @@ def call_tool(store: HarvesterStore, name: str, arguments: dict[str, Any]) -> di
             wave_id=int(wave_id) if wave_id is not None else None,
             discovered_api=arguments.get("discovered_api"),
             tier_used=arguments.get("tier_used"),
+            http_status=http_status,
+        )
+    if name == "record_fetch_status":
+        return store.record_fetch_status(
+            domain=str(arguments["domain"]),
+            http_status=arguments["http_status"],
+            reason=arguments.get("reason"),
         )
     if name == "queue_status":
         return store.status()
@@ -1749,7 +1986,7 @@ def serve_stdio(store: HarvesterStore) -> None:
                 result: dict[str, Any] = {
                     "protocolVersion": proto,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "harvester-queue", "version": "1.1.0"},
+                    "serverInfo": {"name": "harvester-queue", "version": "1.2.0"},
                 }
             elif method == "ping":
                 result = {}
@@ -1800,6 +2037,13 @@ def serve_stdio(store: HarvesterStore) -> None:
             )
 
 
+def _parse_optional_int_env(name: str) -> int | None:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    return int(raw)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Harvester MCP queue stdio server")
     parser.add_argument(
@@ -1810,12 +2054,37 @@ def main() -> int:
     parser.add_argument(
         "--db",
         default=os.environ.get("HARVESTER_DB", "data/harvester.db"),
-        help="SQLite queue database path relative to --root or absolute",
+        help="SQLite queue database path relative to --root or absolute (use data/<campaign>.db to isolate campaigns)",
     )
     parser.add_argument(
         "--schema",
         default=os.environ.get("HARVESTER_SCHEMA", "schemas/output.schema.json"),
         help="JSON schema path relative to --root or absolute",
+    )
+    parser.add_argument(
+        "--max-waves",
+        type=int,
+        default=_parse_optional_int_env("HARVESTER_MAX_WAVES"),
+        help="Optional hard cap on total waves stored in this DB (default: unlimited)",
+    )
+    parser.add_argument(
+        "--max-concurrent-browsers",
+        type=int,
+        default=_parse_optional_int_env("HARVESTER_MAX_CONCURRENT_BROWSERS"),
+        help="Optional global cap on concurrent running browser leases (default: unlimited)",
+    )
+    parser.add_argument(
+        "--max-active-leases",
+        type=int,
+        default=_parse_optional_int_env("HARVESTER_MAX_ACTIVE_LEASES"),
+        help="Optional global cap on concurrent running leases across all tiers (default: unlimited)",
+    )
+    env_block_after = _parse_optional_int_env("HARVESTER_BLOCK_AFTER_HTTP_ERRORS")
+    parser.add_argument(
+        "--block-after-http-errors",
+        type=int,
+        default=env_block_after if env_block_after is not None else 2,
+        help="Consecutive reported 401/403/429 responses before blocking a domain (default: 2; use 1 for strict pilots)",
     )
     args = parser.parse_args()
 
@@ -1825,7 +2094,15 @@ def main() -> int:
         Path(args.schema) if Path(args.schema).is_absolute() else root_dir / args.schema
     )
 
-    store = HarvesterStore(root_dir=root_dir, db_path=db_path, schema_path=schema_path)
+    store = HarvesterStore(
+        root_dir=root_dir,
+        db_path=db_path,
+        schema_path=schema_path,
+        max_waves=args.max_waves,
+        max_concurrent_browsers=args.max_concurrent_browsers,
+        max_active_leases=args.max_active_leases,
+        block_after_consecutive_http_errors=args.block_after_http_errors,
+    )
     serve_stdio(store)
     return 0
 
