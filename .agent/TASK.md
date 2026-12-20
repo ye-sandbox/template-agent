@@ -81,6 +81,7 @@
 | `[14.4]` | Add HTML-to-Markdown Extraction Helper & Converter Ladder to Harvester | `851fb37`, `9582e3a` (harvester), `f435195`, `0754c85` (main) | 2026-12-18 |
 | `[14.5]` | Harden Harvester MCP Argument Validation & Isolate Smoke Test Schema | `a6de39a` (harvester) | 2026-12-19 |
 | `[14.6]` | Sanitize Current Hub Files and Correct License Declarations | `965bd43`, `0441a16` (main) | 2026-12-19 |
+| `[14.7]` | Add Configurable Queue Caps, Reported HTTP Circuit Breaker, and Enforcement Boundary Docs to Harvester | `c9d0c19`, `0522f74` (harvester) | 2026-12-20 |
 
 ---
 
