@@ -15,12 +15,12 @@ You are operating in a harness-agnostic multi-agent web harvesting workspace: **
 - **FORBIDDEN ACTIONS:**
   - `[P0]` MUST NOT share the default global `agent-browser` session across workers; ALWAYS isolate with `--session "$SESSION"` and run `agent-browser --session "$SESSION" close` before exiting.
   - `[P0]` MUST NOT bypass CAPTCHAs, Turnstile, proof-of-work gates, or unauthorized login walls; halt immediately with `status: "blocked"` and escalate.
-  - `[P0]` MUST NOT flood targets or assign >1 concurrent browser worker to the same domain; halt on 2 consecutive `401`/`403`/`429` responses.
+  - `[P0]` MUST NOT flood targets or assign >1 concurrent browser worker to the same domain; halt on consecutive `401`/`403`/`429` responses at the configured threshold (`--block-after-http-errors`, default `2`; use `1` for strict pilots). HTTP `3xx` redirects (e.g., `302`) are NOT blocks and do not increment the breaker.
   - `[P0]` MUST NOT touch or inspect host credentials (`~/.ssh`, `~/.aws`, auth tokens, host dotfiles) or commit secrets/cookies/PII.
   - `[P0]` MUST NOT push code (`git push` prohibited without explicit human instruction) or run destructive Git commands (`git reset --hard`, `git push --force`, `git clean -fd`).
-  - `[P1]` MUST NOT fabricate or extrapolate unprinted fields; record `null` for missing values and attach `source_url` + observed `raw_evidence` to every item.
+  - `[P1]` MUST NOT fabricate or extrapolate unprinted fields; record `null` for missing values and attach `source_url` + observed `raw_evidence` to every item. Automated schema validation verifies structure/provenance only — authorship and semantic claims require human review before promotion.
   - `[P1]` MUST NOT create task-specific headings (`## [Task XX.Y]`) in `.agent/NOTES.md`. History lives in `git log` and `.agent/ARCHIVE.md`; architectural decisions append to `docs/adr/decisions.md` (never create `.agent/adr/`).
-  - `[P2]` MUST NOT run "until exhaustion" without hard caps (`max_waves`, `max_steps`, `max_concurrent_browsers`) defined in `.agent/SCOPE.md`.
+  - `[P2]` MUST NOT run "until exhaustion" without hard caps (`max_waves`, `max_steps`, `max_concurrent_browsers`) defined in `.agent/SCOPE.md`. Pass `--max-waves`, `--max-concurrent-browsers`, and `--max-active-leases` to `scripts/harvester_mcp.py` for enforced coordination caps; executor/worker code enforces external request step counts, pacing, and redirects.
 
 ## 2. Priority Ranking & Precedence
 

@@ -62,10 +62,11 @@ Parallel Scouters and Harvesters should NEVER edit shared JSONL files directly (
 | `wave_start` / `wave_finish` | Orchestrator | Persists wave number, phase, `workers_dispatched`, `new_results`, and `yield_pct` across sessions |
 | `queue_enqueue` | Scouter / Harvester / Orchestrator | Canonicalizes URLs, deduplicates, skips blocked domains, records `scout_queries`, inserts `pending` items |
 | `queue_update_tier` | Browser Harvester / Orchestrator | Downgrades pending domain URLs to `http` (recording `discovered_api`) when an XHR/JSON API is found |
-| `queue_claim` | Harvester (`http` / `browser` / `browser_only`) | Atomically claims 1 `pending` item with per-domain lock, lease TTL, and `empty_claim` telemetry |
-| `results_submit` | Harvester | Validates records against `schemas/output.schema.json` and stores unique items + rejection telemetry |
-| `queue_release` | Harvester | Releases lease, records `duration_ms` telemetry, handles `needs_browser` re-queue and `blocked` domain lock |
-| `queue_status` | Orchestrator / Scouter | Returns queue counts, `pending_by_tier`, `claimable_domains`, wave history, `recent_queries`, and `metrics_summary` |
+| `queue_claim` | Harvester (`http` / `browser` / `browser_only`) | Atomically claims 1 `pending` item with per-domain lock, lease TTL, optional global `max_active_leases` / `max_concurrent_browsers` caps, and `empty_claim` telemetry |
+| `results_submit` | Harvester | Validates records against `schemas/output.schema.json` (structure/provenance only) and stores unique items + rejection telemetry |
+| `queue_release` | Harvester | Releases lease, records `duration_ms` telemetry, handles `needs_browser` re-queue, optional `http_status` circuit-breaker update, and `blocked` domain lock |
+| `record_fetch_status` | Harvester / Executor | Reports an observed HTTP status (`401`/`403`/`429` increment shared per-domain breaker; `2xx` resets; `3xx` redirects do not block) |
+| `queue_status` | Orchestrator / Scouter | Returns queue counts, `pending_by_tier`, `claimable_domains`, wave history, `recent_queries`, `limits`, and `metrics_summary` |
 | `results_page` | Curator | Reads paginated extracted records (`include_raw_evidence=false` by default) to save tokens during curation |
 | `export_report` | Orchestrator | Exports `data/results.jsonl`, `data/results.json`, `data/results.csv`, `data/report.md`, and `data/metrics.json` |
 
@@ -76,12 +77,19 @@ Parallel Scouters and Harvesters should NEVER edit shared JSONL files directly (
   "mcpServers": {
     "harvester-queue": {
       "command": "python3",
-      "args": ["scripts/harvester_mcp.py", "--root", "."]
+      "args": ["scripts/harvester_mcp.py", "--root", ".", "--db", "data/harvester.db"]
     }
   }
 }
 ```
 
+- **Optional Enforced Caps & Campaign Isolation:** Pass CLI flags (or env vars) to enforce coordination caps without hardcoding them in code:
+  - `--db data/<campaign>.db` (`HARVESTER_DB`): isolate pilots or distinct campaigns so results and `max_waves` never collide with prior runs.
+  - `--max-waves N` (`HARVESTER_MAX_WAVES`): hard cap on total waves in this DB (default: unlimited, preventing unexpected lockouts on pre-existing DBs).
+  - `--max-concurrent-browsers N` (`HARVESTER_MAX_CONCURRENT_BROWSERS`): global cap on concurrent running browser leases (default: unlimited).
+  - `--max-active-leases N` (`HARVESTER_MAX_ACTIVE_LEASES`): global cap on concurrent running leases across all tiers (default: unlimited).
+  - `--block-after-http-errors N` (`HARVESTER_BLOCK_AFTER_HTTP_ERRORS`): consecutive reported `401`/`403`/`429` responses before blocking a domain (default: `2`; use `1` for strict pilots).
+- **Queue vs. Executor Enforcement Boundary:** `harvester_mcp.py` cannot observe HTTP requests, clicks, or redirects performed outside MCP. Executors/workers MUST enforce `max_steps_per_worker`, pacing, and redirect handling (`3xx` / `302` redirects are NOT blocks and do not count toward the circuit breaker), and report observed HTTP status codes via `record_fetch_status` or `queue_release(..., http_status=...)`.
 - **T3 Code:** Register via `t3_mcp_server_update` (command `python3`, args `["scripts/harvester_mcp.py", "--root", "."]`).
 - **Codex / Claude Code / Antigravity / Maestri:** Add the `harvester-queue` stdio entry above in the harness MCP configuration.
 - **No-MCP Fallback:** Harvesters fall back to explicit task packets + `data/workers/<worker_id>.jsonl` consolidated deterministically by the Orchestrator.

@@ -66,8 +66,11 @@ Halt harvesting when any condition holds:
 - `waves.completed >= max_waves` or worker budget exhausted.
 - Last two completed `harvest` waves each recorded `yield_pct < min_new_yield_pct`.
 
-## 3. Fail-Stop & Anti-Ban Rules
+## 3. Fail-Stop, Anti-Ban & Enforcement Boundary
 
+- **Campaign Isolation:** Use `--db data/<campaign>.db` for pilots or separate campaigns so prior records and `max_waves` do not collide.
+- **Queue vs. Executor Boundary:** `scripts/harvester_mcp.py` enforces configured coordination caps (`--max-waves`, `--max-concurrent-browsers`, `--max-active-leases`) and *reported* HTTP statuses. It cannot observe external requests/clicks directly, so executors/workers MUST enforce `max_steps_per_worker`, pacing, and redirect rules, and report observed HTTP statuses (`record_fetch_status` or `queue_release(..., http_status=...)`).
 - **CAPTCHA / Login / Anti-Bot Gate:** Stop immediately and return `status: "blocked"`. Never attempt to solve or bypass anti-bot challenges.
-- **HTTP `401` / `403` / `429`:** Halt after 2 consecutive error responses on the same domain; mark domain `blocked` (`queue_release(..., status="blocked")`).
+- **HTTP `401` / `403` / `429` & `3xx`:** Halt when consecutive error responses on the same domain reach `block_after_http_errors` (default `2`; use `1` for strict pilots) and mark domain `blocked` (`queue_release(..., status="blocked")` or automatic block via `record_fetch_status`). HTTP `3xx` redirects (e.g., `302`) are NOT blocks and do not increment the breaker.
 - **Stalled Browser Loop:** Halt after 2 consecutive actions producing identical snapshots (`status: "stalled"`).
+- **Schema vs. Semantic Truth:** Automated schema validation verifies structure and provenance only; authorship and claim meaning still require human review before promotion.
